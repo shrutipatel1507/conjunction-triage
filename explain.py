@@ -1,5 +1,5 @@
 import numpy as np
-from pc import AXES
+from pc import AXES, assess
 
 
 def why(ev, a, past_peak=False):
@@ -20,3 +20,18 @@ def why(ev, a, past_peak=False):
     if past_peak:
         s += " Low Pc here may reflect poor covariance, not safety."
     return s
+
+
+def tasking(ev, a, scale):
+    """Advice only: effect of a TLE issued now on the object that drives the miss-direction uncertainty."""
+    k = max(a["parts"], key=lambda p: p[2])[0]
+    fresh = ev["t_s"] / 86400  # a TLE issued now would be this old at TCA
+    if ev["age_days"][k] <= fresh:
+        return None
+    b = assess({**ev, "age_days": tuple(fresh if i == k else x for i, x in enumerate(ev["age_days"]))}, scale)
+    if b["sigma_miss_km"] >= 0.95 * a["sigma_miss_km"]:
+        return None
+    up = b["pc"] > a["pc"]
+    return (f"A fresh TLE for {ev['names'][k]} would cut sigma along the miss direction from {a['sigma_miss_km']:.2f} to "
+            f"{b['sigma_miss_km']:.2f} km, and Pc would {'rise' if up else 'fall'} from {a['pc']:.1e} to {b['pc']:.1e}"
+            + (" (a tighter covariance exposes the real risk; it does not make the event worse)." if up else "."))
