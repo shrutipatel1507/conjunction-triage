@@ -1,5 +1,6 @@
+import re
 import numpy as np
-from config import SIGMA0_RTN, GROWTH_RTN, HBR_KM, TIER_RED, TIER_AMBER
+from config import CLASSES, STATION_KEYS, HBR_KM, TIER_RED, TIER_AMBER, LOSS_RED, LOSS_AMBER
 
 AXES = ("radial", "in-track", "cross-track")
 
@@ -12,8 +13,28 @@ def rtn_matrix(r, v):
     return np.column_stack([R, np.cross(N, R), N])
 
 
-def sigmas(age_days, scale=1.0):
-    return scale * (np.array(SIGMA0_RTN) + np.array(GROWTH_RTN) * age_days)
+def classify(name):
+    n = name.upper()
+    if any(re.search(r"\b" + k, n) for k in STATION_KEYS):
+        return "station"
+    return "debris" if re.search(r"\bDEB\b|R/B", n) else "payload"
+
+
+def sigmas(age_days, scale=1.0, cls="payload"):
+    c = CLASSES[cls]
+    return scale * (np.array(c["sigma0"]) + np.array(c["growth"]) * age_days)
+
+
+ACTION = {"RED": "Prepare manoeuvre planning (advice only; the operator decides).",
+          "AMBER": "Request new tracking / a fresh TLE.", "GREEN": "Monitor."}
+
+
+def event_value(ev):
+    return max(CLASSES[classify(n)]["value"] for n in ev["names"])
+
+
+def loss_tier(loss):
+    return "RED" if loss >= LOSS_RED else "AMBER" if loss >= LOSS_AMBER else "GREEN"
 
 
 def foster_pc(miss, C2, hbr=HBR_KM, n_r=32, n_t=48):
@@ -50,9 +71,10 @@ def assess(ev, scale=1.0, hbr=HBR_KM):
     parts = []  # (object index, axis, variance along miss direction)
     for k in range(2):
         Q = rtn_matrix(ev["r"][k], ev["v"][k])
-        s = sigmas(ev["age_days"][k], scale)
-        C3 += Q @ np.diag(s**2) @ Q.T
-        parts += [(k, a, float(s[a] ** 2 * xh.dot(Q[:, a]) ** 2)) for a in range(3)]
+        cdm = (ev.get("cdm") or [None, None])[k]  # real RTN covariance (km^2) replaces the assumed one
+        C = scale**2 * cdm if cdm is not None else np.diag(sigmas(ev["age_days"][k], scale, classify(ev["names"][k])) ** 2)
+        C3 += Q @ C @ Q.T
+        parts += [(k, a, float(C[a, a] * xh.dot(Q[:, a]) ** 2)) for a in range(3)]
     C2 = P @ C3 @ P.T
 
     pc = foster_pc(miss, C2, hbr)
@@ -82,3 +104,24 @@ def sweep(ev):
     pcs = [assess(ev, float(s))["pc"] for s in SWEEP_SCALES]
     i = int(np.argmax(pcs))
     return {"scales": SWEEP_SCALES.tolist(), "pcs": pcs, "pc_max": pcs[i], "pc_min": min(pcs), "peak_scale": float(SWEEP_SCALES[i])}
+
+
+def monte_carlo(a, n=2_000_000, seed=0):
+    """Sample the relative position in the encounter plane and count hits. Inflates the radius only if hits would be too few."""
+    rng = np.random.default_rng(seed)
+    p = rng.multivariate_normal([a["miss_km"], 0.0], a["C2"], n)
+    d = np.hypot(p[:, 0], p[:, 1])
+    hbr = a["hbr_km"]
+    for k in range(3):
+        r = hbr * 10**k
+        f = foster_pc(a["miss_km"], a["C2"], r)
+        if f * n >= 100 or k == 2:
+            break
+    hits = int((d < r).sum())
+    out = {"foster_pc": f, "mc_pc": hits / n, "hits": hits, "samples": n, "radius_km": r, "inflated": k > 0}
+    if hits < 20:
+        out.update(mc_pc=None, rel_error=None, note=f"Pc too small for {n:,} samples (only {hits} hits); cannot verify by Monte Carlo.")
+        return out
+    out["rel_error"] = abs(f - hits / n) / f
+    out["note"] = (f"Radius inflated to {r * 1000:.0f} m so enough hits occur; both methods use that radius." if k else "Real hard-body radius used.")
+    return out
