@@ -2,7 +2,7 @@ import numpy as np
 from pc import AXES
 
 
-def why(ev, a):
+def why(ev, a, past_peak=False):
     d, sm, m = a["miss_km"], a["sigma_miss_km"], a["mahalanobis"]
     (n1, n2), (g1, g2) = ev["names"], ev["age_days"]
     k, ax, _ = max(a["parts"], key=lambda p: p[2])
@@ -17,4 +17,6 @@ def why(ev, a):
         s += f"{AXES[ax].capitalize()} uncertainty of {name} ({age:.1f}-day-old TLE) dominates along the miss direction."
     if 0.5 <= m <= 2:
         s += " Raising sigma can lower Pc here: the probability spreads over a larger area."
+    if past_peak:
+        s += " Low Pc here may reflect poor covariance, not safety."
     return s

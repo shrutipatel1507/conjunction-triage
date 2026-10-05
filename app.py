@@ -38,6 +38,7 @@ def build():
     for e in raw:
         e["tca"] = START + timedelta(seconds=e["t_s"])
         e["base"] = pc.assess(e)
+        e["sweep"] = pc.sweep(e)
     for rank, e in enumerate(sorted(raw, key=lambda e: e["base"]["miss_km"]), 1):
         e["rank_dist"] = rank
     for rank, e in enumerate(sorted(raw, key=lambda e: -e["base"]["pc"]), 1):
@@ -74,7 +75,8 @@ def summary(e, ovr=None):
     flag = abs(diff) >= max(config.RANK_FLAG, len(EVENTS) // 20)
     return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "tca": e["tca"].isoformat(),
             "miss_km": e["base"]["miss_km"], "pc": e["base"]["pc"], "rank_dist": e["rank_dist"],
-            "rank_pc": e["rank_pc"], "rank_flag": flag, "demo": e.get("demo"), "override": ovr.get(e["id"]) if ovr is not None else override_of(e["id"])}
+            "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e["sweep"]["pc_max"], "pc_min": e["sweep"]["pc_min"],
+            "peak_scale": e["sweep"]["peak_scale"], "demo": e.get("demo"), "override": ovr.get(e["id"]) if ovr is not None else override_of(e["id"])}
 
 
 @app.get("/assumptions")
@@ -99,9 +101,11 @@ def get_event(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
         raise HTTPException(404, "unknown event")
     a = pc.assess(e, sigma_scale)
     center = (a["miss_km"], 0.0)
+    sw = e["sweep"]
+    past_peak = sw["pc_max"] > 0 and sigma_scale > sw["peak_scale"] and a["pc"] < sw["pc_max"]
     return {**summary(e), "sigma_scale": sigma_scale, "pc_scaled": a["pc"], "tier_scaled": a["tier"],
             "sigma_miss_km": a["sigma_miss_km"], "mahalanobis": a["mahalanobis"], "hbr_km": a["hbr_km"],
-            "rel_speed_kms": a["rel_speed_kms"], "age_days": e["age_days"], "why": why(e, a),
+            "rel_speed_kms": a["rel_speed_kms"], "age_days": e["age_days"], "why": why(e, a, past_peak), "sweep": sw,
             "ellipses": pc.ellipses(a["C2"], center)}
 
 

@@ -36,10 +36,11 @@ input[type=text]{background:var(--panel);color:var(--fg);border:1px solid var(--
 <div id="banner">Decision support only: no automatic avoidance.</div>
 <details><summary>Assumptions</summary><div id="assump">loading…</div></details>
 <main>
- <div id="left"><table><thead><tr><th></th><th>Objects</th><th>TCA (UTC)</th><th>Miss km</th><th>Pc</th><th title="rank by distance → rank by Pc">Rank dist→Pc</th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div id="left"><div style="padding:6px 8px;color:var(--dim)"><label><input type="checkbox" id="byMax"> Rank by Pc max</label></div><table><thead><tr><th></th><th>Objects</th><th>TCA (UTC)</th><th>Miss km</th><th>Pc</th><th title="highest Pc over sigma x0.5 to x3">Pc max</th><th title="rank by distance → rank by Pc">Rank dist→Pc</th></tr></thead><tbody id="rows"></tbody></table></div>
  <div id="right"><div id="empty">Select an event from the ranked list.</div><div id="detail" hidden>
   <h2 id="title"></h2><div id="sub"></div>
   <div id="plot" style="height:420px"></div>
+  <div id="curve" style="height:220px"></div>
   <div class="kv" id="kv"></div>
   <div id="why"></div>
   <div class="ctl"><span>Sigma scale</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"><b id="sv" class="mono">×1.0</b></div>
@@ -55,11 +56,12 @@ let sel=null,timer=null;
 
 async function loadList(){
   const ev=await (await fetch('/events')).json();
+  if($('byMax').checked)ev.sort((a,b)=>b.pc_max-a.pc_max);
   $('rows').innerHTML=ev.map(e=>`<tr class="row ${e.id===sel?'sel':''}" data-id="${e.id}">
     <td><span class="tier ${e.tier}"></span></td>
     <td class="names">${e.names[0]} × ${e.names[1]}${e.demo?'<span class="badge demo">DEMO</span>':''}${e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:''}</td>
     <td class="mono">${e.tca.slice(5,16).replace('T',' ')}</td><td class="mono">${e.miss_km.toFixed(2)}</td>
-    <td class="mono">${fmtPc(e.pc)}</td>
+    <td class="mono">${fmtPc(e.pc)}</td><td class="mono">${fmtPc(e.pc_max)}</td>
     <td class="mono ${e.rank_flag?'flag':''}">${e.rank_dist} → ${e.rank_pc}${e.rank_flag?' ⚑':''}</td></tr>`).join('');
   document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>select(r.dataset.id));
 }
@@ -75,7 +77,15 @@ async function show(){
   $('kv').innerHTML=`<span>Pc (×${s.toFixed(1)}) <b class="mono">${fmtPc(d.pc_scaled)}</b> ${d.tier_scaled}</span><span>Computed Pc (×1) <b class="mono">${fmtPc(d.pc)}</b></span><span>Rank dist→Pc <b>${d.rank_dist} → ${d.rank_pc}</b>${d.rank_flag?' <span class="flag">⚑ large rank difference</span>':''}</span><span>Rel. speed <b>${d.rel_speed_kms.toFixed(1)} km/s</b></span>`;
   $('why').innerHTML=`<b>Why flagged.</b> ${esc(d.why)}`;
   $('ovr').innerHTML=d.override?`Override: <b>${d.override.status}</b> — ${esc(d.override.note||'no note')} (${d.override.at.slice(0,16).replace('T',' ')}Z). Computed Pc unchanged.`:'No operator override.';
-  plot(d);
+  plot(d);curve(d);
+}
+
+function curve(d){
+  const w=d.sweep,y=w.pcs.map(p=>p>0?p:null),cur=d.pc_scaled>0?d.pc_scaled:null;
+  Plotly.react('curve',[{x:w.scales,y,mode:'lines+markers',name:'Pc vs sigma scale',line:{color:'#4da3ff'}},
+    {x:[d.sigma_scale],y:[cur],mode:'markers',name:'current',marker:{color:'#ffb020',size:11}}],
+    {paper_bgcolor:'#0b0f17',plot_bgcolor:'#0b0f17',font:{color:'#d8e1f0'},margin:{l:60,r:10,t:8,b:40},
+    xaxis:{title:'sigma scale',gridcolor:'#1a2236'},yaxis:{type:'log',title:'Pc',gridcolor:'#1a2236'},legend:{orientation:'h',y:-0.35}},{displayModeBar:false,responsive:true});
 }
 
 function plot(d){
@@ -95,5 +105,6 @@ document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{
   await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value})});
   $('note').value='';await show();await loadList();});
 fetch('/assumptions').then(r=>r.json()).then(a=>{$('assump').textContent=JSON.stringify(a,null,1)});
+$('byMax').onchange=loadList;
 loadList();
 </script></body></html>

@@ -72,3 +72,13 @@ def ellipses(C2, center, ks=(1, 2, 3)):
         pts = V @ (k * np.sqrt(w)[:, None] * circle)
         out[k] = {"x": (pts[0] + center[0]).tolist(), "y": (pts[1] + center[1]).tolist()}
     return out
+
+
+SWEEP_SCALES = np.linspace(0.5, 3.0, 11)
+
+
+def sweep(ev):
+    """Pc at each sigma scale plus the peak (max Pc, min Pc, scale at the peak)."""
+    pcs = [assess(ev, float(s))["pc"] for s in SWEEP_SCALES]
+    i = int(np.argmax(pcs))
+    return {"scales": SWEEP_SCALES.tolist(), "pcs": pcs, "pc_max": pcs[i], "pc_min": min(pcs), "peak_scale": float(SWEEP_SCALES[i])}
