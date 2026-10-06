@@ -1,4 +1,4 @@
-import csv, io, sqlite3, time
+import csv, hashlib, io, json, sqlite3, time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -15,6 +15,11 @@ from screen import screen, _jd, closest, stats as screen_stats
 from sgp4.api import Satrec
 
 DB = "data/overrides.db"
+GENESIS = "0" * 64
+
+
+def audit_hash(prev, fields):  # SHA-256 over the previous hash plus this row, so edits or deletions break the chain
+    return hashlib.sha256((prev + json.dumps(list(fields), separators=(",", ":"))).encode()).hexdigest()
 EVENTS = {}  # id -> raw event, with base assessment, sweep and ranks
 START = None
 SOURCE = ""
@@ -33,6 +38,16 @@ def db():
         for col in ("tca", "operator"):
             if col not in have:
                 c.execute(f"alter table {t} add column {col} text")
+    if "hash" not in [r[1] for r in c.execute("pragma table_info(audit)")]:
+        c.execute("alter table audit add column prev_hash text")
+        c.execute("alter table audit add column hash text")
+    if not c.execute("select 1 from audit where hash is not null limit 1").fetchone():  # old database: chain its rows once
+        prev = GENESIS
+        for r in c.execute("select n, event_id, status, note, at, pc, sigma_scale, tca, operator from audit order by n").fetchall():
+            h = audit_hash(prev, r[1:])
+            c.execute("update audit set prev_hash=?, hash=? where n=?", (prev, h, r[0]))
+            prev = h
+        c.commit()
     return c
 
 
@@ -407,8 +422,10 @@ def set_override(eid: str, body: Override):
     with c:
         c.execute("insert or replace into overrides (id, status, note, at, tca, operator) values (?,?,?,?,?,?)",
                   (eid, body.status, body.note, at, tkey(e), body.operator))
-        c.execute("insert into audit (event_id, status, note, at, pc, sigma_scale, tca, operator) values (?,?,?,?,?,?,?,?)",
-                  (eid, body.status, body.note, at, pc.assess(e, body.sigma_scale)["pc"], body.sigma_scale, tkey(e), body.operator))
+        prev = (c.execute("select hash from audit order by n desc limit 1").fetchone() or [GENESIS])[0]
+        row = (eid, body.status, body.note, at, pc.assess(e, body.sigma_scale)["pc"], body.sigma_scale, tkey(e), body.operator)
+        c.execute("insert into audit (event_id, status, note, at, pc, sigma_scale, tca, operator, prev_hash, hash) values (?,?,?,?,?,?,?,?,?,?)",
+                  row + (prev, audit_hash(prev, row)))
     c.close()
     return override_of(eid)
 
@@ -416,10 +433,10 @@ def set_override(eid: str, body: Override):
 def audit_rows():
     c = db()
     try:
-        rows = c.execute("select event_id, status, note, at, pc, sigma_scale, tca, operator from audit order by n desc").fetchall()
+        rows = c.execute("select event_id, status, note, at, pc, sigma_scale, tca, operator, prev_hash, hash from audit order by n desc").fetchall()
     finally:
         c.close()
-    keys = ("event_id", "status", "note", "at", "pc_at_decision", "sigma_scale", "tca", "operator")
+    keys = ("event_id", "status", "note", "at", "pc_at_decision", "sigma_scale", "tca", "operator", "prev_hash", "hash")
     out = []
     for r in rows:
         d = dict(zip(keys, r))
@@ -433,10 +450,25 @@ def audit():
     return audit_rows()
 
 
+@app.get("/audit/verify")
+def audit_verify():
+    c = db()
+    try:
+        rows = c.execute("select n, event_id, status, note, at, pc, sigma_scale, tca, operator, prev_hash, hash from audit order by n").fetchall()
+    finally:
+        c.close()
+    prev = GENESIS
+    for r in rows:
+        if r[9] != prev or r[10] != audit_hash(prev, r[1:9]):
+            return {"ok": False, "rows": len(rows), "first_broken_row": r[0]}
+        prev = r[10]
+    return {"ok": True, "rows": len(rows), "head": prev}
+
+
 @app.get("/audit.csv")
 def audit_csv():
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=["at", "event_id", "objects", "operator", "status", "note", "pc_at_decision", "sigma_scale", "tca"])
+    w = csv.DictWriter(buf, fieldnames=["at", "event_id", "objects", "operator", "status", "note", "pc_at_decision", "sigma_scale", "tca", "hash"], extrasaction="ignore")
     w.writeheader()
     for r in audit_rows():  # neutralise spreadsheet formulas in free text
         w.writerow({k: "'" + v if isinstance(v, str) and v[:1] in tuple("=+-@" + chr(9) + chr(13)) else v for k, v in r.items()})

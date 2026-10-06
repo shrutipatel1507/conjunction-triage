@@ -118,6 +118,8 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
    <div class="big" id="m1"></div><div class="dim">chance of collision</div>
    <div class="kv"><div><b id="m2"></b><span>until closest approach</span></div><div><b id="m3"></b><span>predicted miss distance</span></div></div>
    <div id="a" style="font-size:14.5px"></div>
+   <div class="sec"><h3>Observed / computed <span class="dim" style="font-weight:400">from data and maths</span></h3><div class="box" id="obs"></div></div>
+   <div class="sec"><h3>Recommended <span class="dim" style="font-weight:400">advice only, the operator decides</span></h3><div class="box" id="rec"></div></div>
    <div class="sec"><h3>Where could they actually be? <span class="tip" tabindex="0" data-tip="Each satellite's future position is only known approximately. The rings show where it might really be.">?</span></h3><div id="plot" style="height:270px"></div></div>
    <div class="sec"><h3>What if our data is off? <span class="tip" tabindex="0" data-tip="Uncertainty is how far the real position could be from the predicted one. Older data is less certain.">?</span></h3>
     <div class="ctl"><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span></div><div id="what" style="font-size:14px"></div></div>
@@ -133,7 +135,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
   </div>
  </aside>
 </div><div style="height:50px"></div></div>
-<div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="audit"></div></div></div>
+<div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="chain" class="dim" style="margin-bottom:8px"></div><div id="audit"></div></div></div>
 <div class="ov" id="ovAss"><div><button class="x">Close</button><div id="assump"></div></div></div>
 
 <script>
@@ -230,10 +232,17 @@ async function show(){const my=++tok,s=+$('scale').value;
   $('db').innerHTML=`<span class="pill p-${d.tier_scaled}">${LAB[d.tier_scaled]} RISK</span>${d.demo?'<span class="badge demo">DEMO</span>':''}${d.override?`<span class="badge ovr">${esc(d.override.status)}</span> <span class="dim">${esc(d.override.note||'')}</span>`:''}`;
   $('dt').innerHTML=nm(d);$('m1').textContent=short(d.pc_scaled);$('m1').className='big t-'+d.tier_scaled;
   $('m2').textContent=hrs(d);$('m3').textContent=d.miss_km.toFixed(1)+' km';
-  $('a').innerHTML=`${esc(reason(d))} Ranked #${d.rank_pc} by risk, #${d.rank_dist} by distance.<div style="margin-top:8px"><b>Suggested action:</b> ${esc(d.action)}</div>`;
+  $('a').innerHTML=`${esc(reason(d))} Ranked #${d.rank_pc} by risk, #${d.rank_dist} by distance.`;
+  const ep=k=>new Date(Date.parse(d.tca)-d.age_days[k]*864e5).toISOString().slice(0,10),assumed=d.cov_source.every(x=>x!=='CDM');
+  $('obs').innerHTML=[['Predicted miss',`${d.miss_km.toFixed(2)} km at ${d.rel_speed_kms.toFixed(1)} km/s relative speed`,'SGP4 propagation of both orbits, closest approach refined'],
+   ['Orbit data age',d.names.map((n,k)=>`${esc(n)}: ${d.age_days[k].toFixed(1)} d`).join('; '),d.source==='CDM'?'from the CDM':`TLE epochs about ${ep(0)} and ${ep(1)}`],
+   ['Position uncertainty',`±${d.sigma_miss_km.toFixed(2)} km along the miss direction`,esc(d.cov_source.join(' / '))+(assumed?': assumed, TLEs carry no covariance, grows with TLE age':'')],
+   ['Chance of collision',`${oneIn(d.pc_scaled)} (uncertainty ×${s.toFixed(1)})`,`Foster 2D integral, hard-body radius ${(d.hbr_km*1000).toFixed(0)} m (assumed by object class)`],
+   ['Worst case',`${oneIn(d.pc_max)} over σ ×0.5–3`,'same method, uncertainty swept']].map(r=>`<div><b>${r[0]}:</b> ${r[1]} <span class="dim">· ${r[2]}</span></div>`).join('');
+  $('rec').innerHTML=`<div><b>Suggested action:</b> ${esc(d.action)}</div>`+(d.tasking?`<div><b>Tasking:</b> ${esc(d.tasking)}</div>`:'')+`<div class="dim">See "What if we manoeuvre?" below for a rough estimate.</div>`;
   const past=d.sweep.pc_max>0&&d.sigma_scale>d.sweep.peak_scale&&d.pc_scaled<d.sweep.pc_max;
   $('what').innerHTML=`At this setting: <b>${oneIn(d.pc_scaled)}</b> (${LAB[d.tier_scaled]})`+(past?`<div class="box" style="color:var(--amber)">The risk only looks lower here because we are less sure where the objects are. It is not proof of safety.</div>`:'');
-  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · worst case over σ ×0.5–3: ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
+  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · worst case over σ ×0.5–3: ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>Why flagged: ${esc(d.why)}`;
   plot(d);if($('adv').open)curve(d);}
 function plot(d,id='plot'){const cols=[cv('--accent'),'#8a9cff','#b894ff'],nms=['likely','possible','unlikely'],tr=[];
   [1,2,3].forEach((k,i)=>tr.push({x:d.ellipses[k].x,y:d.ellipses[k].y,mode:'lines',name:nms[i],line:{color:cols[i],width:2}}));
@@ -245,7 +254,7 @@ function curve(d){const w=d.sweep;
   Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:cv('--accent')}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:cv('--amber'),size:12}}],
    lay({margin:{l:56,r:8,t:6,b:38},xaxis:{title:'sigma scale',gridcolor:GRID},yaxis:{type:'log',title:'Pc',gridcolor:GRID},legend:{orientation:'h',y:-0.4}}),{displayModeBar:false,responsive:true});}
 
-async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;
+async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;fetch('/audit/verify').then(r=>r.json()).then(v=>{$('chain').innerHTML=v.ok?`<span class="t-GREEN">✓ Chain verified</span> (${v.rows} entries, each linked to the one before by SHA-256)`:`<span class="t-RED">⚠ Chain broken at entry ${v.first_broken_row}</span>: the log was edited or an entry was removed`;});
   $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet. Decisions you make on an event appear here.';}
 async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;TIERS=a.pc_tiers;
   $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius ${a.hard_body_radius_km*1000} m.</p>
