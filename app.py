@@ -152,7 +152,7 @@ def summary(e, ovr=None):
     diff = e["rank_dist"] - e["rank_pc"]
     flag = abs(diff) >= max(config.RANK_FLAG, len(EVENTS) // 20)
     loss = e["base"]["pc"] * pc.event_value(e)
-    return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "norad": e["norad"], "tca": e["tca"].isoformat(),
+    return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "norad": e["norad"], "types": [pc.classify(n) for n in e["names"]], "tca": e["tca"].isoformat(),
             "miss_km": e["base"]["miss_km"], "pc": e["base"]["pc"], "rank_dist": e["rank_dist"],
             "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e["sweep"]["pc_max"] if "sweep" in e else e["pc_hi"], "pc_min": e.get("sweep", {}).get("pc_min"),
             "peak_scale": e.get("sweep", {}).get("peak_scale"), "sigma_miss_km": e["base"]["sigma_miss_km"],

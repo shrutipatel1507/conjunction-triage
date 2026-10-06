@@ -92,7 +92,7 @@ input[type=range]{accent-color:var(--accent);flex:1;min-width:120px}
 .tbl{max-height:calc(100vh - 250px);min-height:300px;overflow:auto;border-radius:10px}
 table{width:100%;border-collapse:collapse}
 th{position:sticky;top:0;z-index:2;background:var(--bg2);color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2)}
-td{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:middle}td:nth-child(3),td:nth-child(4){white-space:nowrap;font-family:var(--mono);font-size:12.5px}td:nth-child(5){font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+td{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:middle}td:nth-child(4),td:nth-child(5){white-space:nowrap;font-family:var(--mono);font-size:12.5px}td:nth-child(6){font-family:var(--mono);font-size:12.5px;white-space:nowrap}td.ty-c{white-space:nowrap;font-size:12px}.ty{font-weight:600}.ty-station{color:var(--accent)}.ty-payload{color:var(--fg)}.ty-debris{color:var(--amber)}
 tr.row{cursor:pointer;transition:background .14s}tr.row:hover{background:var(--raise)}tr.row.sel{background:rgba(90,169,255,.10);box-shadow:inset 3px 0 var(--accent)}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;letter-spacing:.08em;padding:3px 9px;border-radius:7px;border:1px solid transparent;white-space:nowrap}
 .pill::before{font-size:8px}.p-RED{background:rgba(255,92,112,.13);color:var(--red);border-color:rgba(255,92,112,.35)}.p-RED::before{content:"\25B2"}
@@ -247,9 +247,12 @@ const lay=x=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0
 let GRID=cv('--line');
 
 // Turns milliseconds into a countdown like 02h 15m 30s.
+const TYP={station:'Station',payload:'Satellite',debris:'Debris'};
+// Object type of both objects, e.g. "Satellite · Debris" (guessed from the names, same rule that sets sizes and uncertainty).
+const types=e=>e.types?e.types.map(t=>`<span class="ty ty-${t}">${TYP[t]}</span>`).join(' · '):'–';
 const fmtETA=ms=>{if(ms<=0)return 'passed';const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return `${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(x).padStart(2,'0')}s`;};
 let heroT=null,nextT=null;
-const idOf=(e,k)=>e.norad&&e.norad[k]?'NORAD '+e.norad[k]:'NORAD n/a';
+const idOf=(e,k)=>(e.norad&&e.norad[k]?'NORAD '+e.norad[k]:'NORAD n/a')+(e.types?' · '+TYP[e.types[k]]:'');
 const pairHTML=e=>`<div class="pair"><div class="po"><small>OBJECT A</small><b>${esc(e.names[0])}</b><span class="id">${idOf(e,0)}</span></div><div class="pl" aria-hidden="true">&#8596;</div><div class="po"><small>OBJECT B</small><b>${esc(e.names[1])}</b><span class="id">${idOf(e,1)}</span></div></div>`;
 // Updates the green 'SYSTEM OPERATIONAL' badge (or the red error bar if the backend can't be reached).
 function sysOK(ok){const el=$('sys');el.className='live '+(ok?'ok':'bad');$('sysTxt').textContent=ok?'SYSTEM OPERATIONAL':'BACKEND UNREACHABLE';$('errbar').hidden=ok;if(ok)$('lastUp').textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});}
@@ -287,11 +290,11 @@ $('retry').onclick=()=>{$('sysTxt').textContent='SYNCHRONIZING ORBITAL DATA…';
 // Redraws the table and the charts for the current search/filter.
 function render(){
   document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tier));
-  const OB=view==='objects';$('th').innerHTML=OB?'<tr><th>Risk</th><th>Object</th><th>Events</th><th>Closest</th><th>Total risk</th></tr>':'<tr><th>Risk</th><th>Objects</th><th>In</th><th>Miss</th><th>Chance</th></tr>';
+  const OB=view==='objects';$('th').innerHTML=OB?'<tr><th>Risk</th><th>Object</th><th>Type</th><th>Events</th><th>Closest</th><th>Total risk</th></tr>':'<tr><th>Risk</th><th>Objects</th><th>Type</th><th>In</th><th>Miss</th><th>Chance</th></tr>';
   if(OB){objRows();return;}
   const v=visible();
-  $('rows').innerHTML=v.length?v.map(e=>`<tr class="row ${String(e.id)===String(sel)?'sel':''}" data-id="${e.id}"><td><span class="pill p-${e.tier}">${LAB[e.tier]}</span></td><td>${nm(e)}${badges(e)}</td><td>${hrs(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td class="t-${e.tier}"><b>${short(e.pc)}</b></td></tr>`).join('')
-   :'<tr><td colspan="5" class="dim">No events match. Clear the search or pick another risk level.</td></tr>';
+  $('rows').innerHTML=v.length?v.map(e=>`<tr class="row ${String(e.id)===String(sel)?'sel':''}" data-id="${e.id}"><td><span class="pill p-${e.tier}">${LAB[e.tier]}</span></td><td>${nm(e)}${badges(e)}</td><td class="ty-c">${types(e)}</td><td>${hrs(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td class="t-${e.tier}"><b>${short(e.pc)}</b></td></tr>`).join('')
+   :'<tr><td colspan="6" class="dim">No events match. Clear the search or pick another risk level.</td></tr>';
   document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>pick(r.dataset.id));
   drawRadar();drawOverview();
 }
@@ -432,9 +435,9 @@ async function proof(){try{const d=await cerr(await fetch('/triage-proof'));
 let view='events',wt=null;
 // 'By object' view: groups events per satellite and adds up their risk.
 function objRows(){const q=$('q').value.toLowerCase(),M={};
-  LIST.filter(e=>!tier||e.tier===tier).forEach(e=>e.norad.forEach((n,k)=>{if(!n)return;const o=M[n]||(M[n]={n,name:e.names[k],ev:[]});o.ev.push(e);}));
+  LIST.filter(e=>!tier||e.tier===tier).forEach(e=>e.norad.forEach((n,k)=>{if(!n)return;const o=M[n]||(M[n]={n,name:e.names[k],ty:e.types&&e.types[k],ev:[]});o.ev.push(e);}));
   const O=Object.values(M).filter(o=>!q||(o.name+' '+o.n).toLowerCase().includes(q)).map(o=>({...o,tot:o.ev.reduce((s,e)=>s+e.pc,0),top:o.ev.reduce((a,b)=>a.pc>=b.pc?a:b),near:Math.min(...o.ev.map(e=>e.miss_km))})).sort((a,b)=>b.tot-a.tot).slice(0,200);
-  $('rows').innerHTML=O.length?O.map(o=>`<tr class="row" data-n="${o.n}"><td><span class="pill p-${o.top.tier}">${LAB[o.top.tier]}</span></td><td>${esc(o.name)} <span class="dim">#${o.n}</span></td><td>${o.ev.length}</td><td>${o.near.toFixed(1)} km</td><td class="t-${o.top.tier}"><b>${short(o.tot)}</b></td></tr>`).join(''):'<tr><td colspan="5" class="dim">No objects match.</td></tr>';
+  $('rows').innerHTML=O.length?O.map(o=>`<tr class="row" data-n="${o.n}"><td><span class="pill p-${o.top.tier}">${LAB[o.top.tier]}</span></td><td>${esc(o.name)} <span class="dim">#${o.n}</span></td><td class="ty-c">${o.ty?`<span class="ty ty-${o.ty}">${TYP[o.ty]}</span>`:'–'}</td><td>${o.ev.length}</td><td>${o.near.toFixed(1)} km</td><td class="t-${o.top.tier}"><b>${short(o.tot)}</b></td></tr>`).join(''):'<tr><td colspan="6" class="dim">No objects match.</td></tr>';
   document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>{$('q').value=r.dataset.n;view='events';$('vMode').textContent='By object';render();});}
 $('vMode').onclick=()=>{view=view==='events'?'objects':'events';$('vMode').textContent=view==='events'?'By object':'By event';render();};
 // The manoeuvre slider: asks the backend for a rough estimate and draws the curve.
