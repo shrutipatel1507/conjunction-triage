@@ -64,13 +64,30 @@ def _state(sat, jd0, fr0, ts):
     return np.array(r), np.array(v)
 
 
-def _refine(o1, o2, jd0, fr0, tk):
+def _refine(o1, o2, jd0, fr0, tk, limit=MISS_KM):
     f = lambda ts: np.linalg.norm(_state(o1["sat"], jd0, fr0, ts)[0] - _state(o2["sat"], jd0, fr0, ts)[0])
     res = minimize_scalar(f, bounds=(tk - STEP_S, tk + STEP_S), method="bounded", options={"xatol": 0.01})
     r1, v1 = _state(o1["sat"], jd0, fr0, res.x)
     r2, v2 = _state(o2["sat"], jd0, fr0, res.x)
-    if res.fun >= MISS_KM or np.linalg.norm(v2 - v1) < MIN_VREL:
+    if res.fun >= limit or np.linalg.norm(v2 - v1) < MIN_VREL:
         return None
     tca_jd = jd0 + fr0 + res.x / 86400.0
     return {"names": (o1["name"], o2["name"]), "norad": (o1["norad"], o2["norad"]), "t_s": float(res.x),
             "r": (r1, r2), "v": (v1, v2), "age_days": (tca_jd - o1["epoch_jd"], tca_jd - o2["epoch_jd"])}
+
+
+def closest(o1, o2, start):
+    """Closest approach of one pair over the horizon, whatever the distance (None if SGP4 fails or they co-orbit)."""
+    jd0, fr0 = _jd(start)
+    t = np.arange(0, HORIZON_H * 3600 + 1, STEP_S, dtype=float)
+    err, pos, vel = SatrecArray([o1["sat"], o2["sat"]]).sgp4(np.full_like(t, jd0), fr0 + t / 86400.0)
+    if err.any():
+        return None
+    p, v = pos[1] - pos[0], vel[1] - vel[0]
+    d = np.linalg.norm(p, axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        est = np.sqrt(np.maximum(d**2 - np.sum(p * v, axis=1) ** 2 / np.sum(v * v, axis=1), 0))  # straight-line miss per sample
+    ks = np.nonzero((d[1:-1] < d[:-2]) & (d[1:-1] <= d[2:]))[0] + 1
+    ks = ks[np.argsort(est[ks])][:20] if len(ks) else [int(np.argmin(d))]  # refine the most promising passes
+    evs = [x for x in (_refine(o1, o2, jd0, fr0, t[k], limit=float("inf")) for k in ks) if x]
+    return min(evs, key=lambda x: np.linalg.norm(x["r"][0] - x["r"][1]), default=None)

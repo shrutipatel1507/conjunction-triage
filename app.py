@@ -11,12 +11,15 @@ from pydantic import BaseModel, Field
 import config, pc, tles
 from demo import demo_events
 from explain import why, tasking
-from screen import screen, _jd, stats as screen_stats
+from screen import screen, _jd, closest, stats as screen_stats
+from sgp4.api import Satrec
 
 DB = "data/overrides.db"
 EVENTS = {}  # id -> raw event, with base assessment, sweep and ranks
 START = None
 SOURCE = ""
+OBJS = []  # all loaded TLE objects
+ANALYSES = {}  # ad-hoc two-object checks, not in the ranked list
 SCALE = {}  # objects, pairs after prefilter, startup seconds
 
 
@@ -62,12 +65,13 @@ def rank_all():
 
 
 def build():
-    global START, SOURCE
+    global START, SOURCE, OBJS
     t0 = time.time()
     START = datetime.now(timezone.utc)
     jd, fr = _jd(START)
     objs, source = tles.load(jd + fr)
     SOURCE = f"{source}, {len(objs)} objects"
+    OBJS = objs
     raw = screen(objs, START)
     pair_n = {}
     for e in raw:
@@ -169,10 +173,92 @@ def get_event(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
 def verify(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0), samples: int = Query(2_000_000)):
     if samples not in (2_000_000, 20_000_000):
         raise HTTPException(422, "samples must be 2000000 or 20000000")
-    e = EVENTS.get(eid)
+    e = EVENTS.get(eid) or ANALYSES.get(eid)
     if not e:
         raise HTTPException(404, "unknown event")
     return pc.monte_carlo(pc.assess(e, sigma_scale), samples)
+
+
+@app.get("/objects")
+def find_objects(q: str = Query("", max_length=60)):
+    q = q.strip().upper()
+    return [{"name": o["name"], "norad": o["norad"]} for o in OBJS
+            if q and (q in o["name"].upper() or str(o["norad"]).startswith(q))][:15]
+
+
+class Obj(BaseModel):
+    query: Optional[str] = Field(None, max_length=80)  # name or NORAD id
+    tle: Optional[list[str]] = Field(None, min_length=2, max_length=2)  # optional custom TLE lines
+    name: str = Field("CUSTOM", max_length=80)
+    age_days: Optional[float] = Field(None, ge=0, le=60)  # optional override of TLE age at TCA
+
+
+class Analyze(BaseModel):
+    obj1: Obj
+    obj2: Obj
+    sigma_scale: float = Field(1.0, ge=0.5, le=3.0)
+
+
+def resolve(o):
+    if o.tle:
+        try:
+            sat = Satrec.twoline2rv(o.tle[0], o.tle[1])
+        except Exception:
+            raise HTTPException(422, "could not read the TLE lines")
+        return {"name": o.name, "norad": sat.satnum, "sat": sat, "epoch_jd": sat.jdsatepoch + sat.jdsatepochF}
+    q = (o.query or "").strip().upper()
+    if not q:
+        raise HTTPException(422, "give an object name or NORAD id")
+    hits = [x for x in OBJS if str(x["norad"]) == q] or [x for x in OBJS if x["name"].upper() == q] \
+        or [x for x in OBJS if q in x["name"].upper()]
+    if not hits:
+        raise HTTPException(404, f"no tracked object matches {o.query}")
+    return hits[0]
+
+
+def analysis_view(e, scale):
+    a = pc.assess(e, scale)
+    close = a["miss_km"] < config.MISS_KM
+    same = [x for x in EVENTS.values() if set(x["norad"]) == set(e["norad"])]
+    best = min(same, key=lambda x: abs(x["t_s"] - e["t_s"]), default=None)
+    return {"id": e["id"], "names": e["names"], "tca": e["tca"].isoformat(), "miss_km": a["miss_km"], "pc": a["pc"],
+            "tier": a["tier"], "hbr_km": a["hbr_km"], "sigma_scale": scale, "conjunction": close, "age_days": e["age_days"],
+            "why": why(e, a), "ellipses": pc.ellipses(a["C2"], (a["miss_km"], 0.0)),
+            "message": None if close else f"No conjunction below {config.MISS_KM:.0f} km; risk negligible. "
+                                          f"Minimum distance over {config.HORIZON_H} h: {a['miss3d_km']:.1f} km.",
+            "main_list": {"id": best["id"], "rank": best["rank_pc"], "of": len(EVENTS)} if best else None}
+
+
+@app.post("/analyze")
+def analyze(body: Analyze):
+    o1, o2 = resolve(body.obj1), resolve(body.obj2)
+    if o1["norad"] == o2["norad"]:
+        raise HTTPException(422, "pick two different objects")
+    c = closest(o1, o2, START)
+    if c is None:
+        raise HTTPException(422, "cannot analyse: SGP4 failed or the objects fly together")
+    e = {**c, "age_days": tuple(x if x is not None else c["age_days"][k] for k, x in enumerate((body.obj1.age_days, body.obj2.age_days))),
+         "tca": START + timedelta(seconds=c["t_s"]), "id": f"an-{len(ANALYSES) + sum(k.startswith('an-') for k in EVENTS) + 1}"}
+    ANALYSES[e["id"]] = e
+    return analysis_view(e, body.sigma_scale)
+
+
+@app.get("/analyze/{aid}")
+def analyze_again(aid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
+    if aid not in ANALYSES:
+        raise HTTPException(404, "unknown check")
+    return analysis_view(ANALYSES[aid], sigma_scale)
+
+
+@app.post("/analyze/{aid}/add")
+def analyze_add(aid: str):
+    e = ANALYSES.get(aid)
+    if not e:
+        raise HTTPException(404, "unknown check")
+    refresh(e)
+    EVENTS[aid] = e
+    rank_all()
+    return summary(e)
 
 
 class Cov(BaseModel):  # CCSDS CDM RTN position covariance terms, m^2
