@@ -121,7 +121,7 @@ def summary(e, ovr=None):
     diff = e["rank_dist"] - e["rank_pc"]
     flag = abs(diff) >= max(config.RANK_FLAG, len(EVENTS) // 20)
     loss = e["base"]["pc"] * pc.event_value(e)
-    return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "tca": e["tca"].isoformat(),
+    return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "norad": e["norad"], "tca": e["tca"].isoformat(),
             "miss_km": e["base"]["miss_km"], "pc": e["base"]["pc"], "rank_dist": e["rank_dist"],
             "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e["sweep"]["pc_max"] if "sweep" in e else e["pc_hi"], "pc_min": e.get("sweep", {}).get("pc_min"),
             "peak_scale": e.get("sweep", {}).get("peak_scale"), "sigma_miss_km": e["base"]["sigma_miss_km"],
@@ -167,6 +167,27 @@ def get_event(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
             "loss_scaled": loss, "loss_tier_scaled": lt, "action": pc.ACTION[lt], "tasking": tasking(e, a, sigma_scale),
             "cov_source": ["CDM" if cdm[k] is not None else f"assumed {pc.classify(e['names'][k])}" for k in range(2)],
             "ellipses": pc.ellipses(a["C2"], (a["miss_km"], 0.0))}
+
+
+@app.get("/events/{eid}/whatif")
+def whatif(eid: str, dv: float = Query(0.02, ge=-0.2, le=0.2), hours: float = Query(24, gt=0, le=72),
+           sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
+    """Advice-only estimate: an in-track burn of dv m/s by object 1, `hours` before TCA, as a linear in-track shift."""
+    e = EVENTS.get(eid)
+    if not e:
+        raise HTTPException(404, "unknown event")
+    t = min(hours * 3600, e["t_s"])
+    if t < 600:
+        raise HTTPException(422, "closest approach is too near for a manoeuvre estimate")
+    T1 = pc.rtn_matrix(e["r"][0], e["v"][0])[:, 1]
+
+    def after(x):  # a prograde burn lengthens the period, so the object lags by about 3 * dv * t at TCA
+        return pc.assess({**e, "r": (e["r"][0] - 3 * (x / 1000) * t * T1, e["r"][1])}, sigma_scale)
+
+    a0, a1, grid = pc.assess(e, sigma_scale), after(dv), np.linspace(-0.1, 0.1, 41)
+    return {"name": e["names"][0], "dv": dv, "hours": t / 3600, "miss_before": a0["miss_km"], "miss_after": a1["miss_km"],
+            "pc_before": a0["pc"], "pc_after": a1["pc"], "tier_after": a1["tier"],
+            "curve": {"dv": grid.tolist(), "pc": [after(x)["pc"] for x in grid]}}
 
 
 @app.post("/events/{eid}/verify")

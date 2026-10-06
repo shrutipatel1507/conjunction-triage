@@ -105,10 +105,10 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
     <div class="ctl"><span class="dim">Less</span><input id="cscale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span><button id="cver">Verify</button><button id="cadd">Add to triage list</button></div><div class="box" id="cvres"></div></div></div>
 
   <div class="card list"><div class="lh"><h2>Ranked events</h2>
-   <input type="search" id="q" placeholder="Search by object name" aria-label="Search by object name">
+   <input type="search" id="q" placeholder="Search by object name or NORAD id" aria-label="Search by object name or NORAD id"> <button id="vMode">By object</button>
    <button class="chip" data-t="">All</button><button class="chip" data-t="RED">High</button><button class="chip" data-t="AMBER">Medium</button><button class="chip" data-t="GREEN">Low</button>
    <select id="sort" aria-label="Sort"><option value="risk">Sort by risk</option><option value="dist">Sort by distance</option><option value="time">Sort by time</option></select></div>
-   <div class="tbl"><table><thead><tr><th>Risk</th><th>Objects</th><th>In</th><th>Miss</th><th>Chance</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+   <div class="tbl"><table><thead id="th"></thead><tbody id="rows"></tbody></table></div></div>
  </div>
 
  <aside class="card side" aria-label="Selected event">
@@ -121,6 +121,10 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
    <div class="sec"><h3>Where could they actually be? <span class="tip" tabindex="0" data-tip="Each satellite's future position is only known approximately. The rings show where it might really be.">?</span></h3><div id="plot" style="height:270px"></div></div>
    <div class="sec"><h3>What if our data is off? <span class="tip" tabindex="0" data-tip="Uncertainty is how far the real position could be from the predicted one. Older data is less certain.">?</span></h3>
     <div class="ctl"><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span></div><div id="what" style="font-size:14px"></div></div>
+   <div class="sec"><h3>What if we manoeuvre? <span class="tip" tabindex="0" data-tip="A rough estimate of how a small in-track burn made well before closest approach would shift the miss. It is not a manoeuvre plan.">?</span></h3>
+    <div class="ctl"><span class="dim">Slow down</span><input id="dv" type="range" min="-0.1" max="0.1" step="0.005" value="0.02" aria-label="In-track burn"><span class="dim">Speed up</span></div>
+    <div id="wtxt" style="font-size:14px"></div><div id="wcurve" style="height:190px"></div>
+    <div class="dim" style="font-size:13px">Estimate only (simple linear in-track shift, about 3 × burn × time). Advice only: the operator decides.</div></div>
    <div class="sec"><h3>Your decision</h3><input type="text" id="note" placeholder="Add a note (optional)" aria-label="Decision note">
     <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button class="warn" data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
     <div class="dim" style="font-size:13px">Your decision is logged. The computed risk stays visible.</div></div>
@@ -153,7 +157,7 @@ function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.t
   if(e.mahalanobis>=4)return `Positions are well known (±${sg} km), so a ${m} km gap is safe.`;
   return `Positions are known to about ±${sg} km against a ${m} km gap.`;}
 const badges=e=>(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
-const visible=()=>{const q=$('q').value.toLowerCase();return LIST.filter(e=>!tier||e.tier===tier).filter(e=>!q||e.names.join(' ').toLowerCase().includes(q)).sort(SORT[$('sort').value]);};
+const visible=()=>{const q=$('q').value.toLowerCase();return LIST.filter(e=>!tier||e.tier===tier).filter(e=>!q||(e.names.join(' ')+' '+e.norad.join(' ')).toLowerCase().includes(q)).sort(SORT[$('sort').value]);};
 const lay=x=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:cv('--fg'),size:12,family:'Manrope,system-ui,sans-serif'}},x);
 const GRID='#1a2540';
 
@@ -165,6 +169,8 @@ async function loadList(){
 }
 function render(){
   document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tier));
+  const OB=view==='objects';$('th').innerHTML=OB?'<tr><th>Risk</th><th>Object</th><th>Events</th><th>Closest</th><th>Total risk</th></tr>':'<tr><th>Risk</th><th>Objects</th><th>In</th><th>Miss</th><th>Chance</th></tr>';
+  if(OB){objRows();return;}
   const v=visible();
   $('rows').innerHTML=v.length?v.map(e=>`<tr class="row ${String(e.id)===String(sel)?'sel':''}" data-id="${e.id}"><td><span class="pill p-${e.tier}">${LAB[e.tier]}</span></td><td>${nm(e)}${badges(e)}</td><td>${hrs(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td class="t-${e.tier}"><b>${short(e.pc)}</b></td></tr>`).join('')
    :'<tr><td colspan="5" class="dim">No events match. Clear the search or pick another risk level.</td></tr>';
@@ -220,7 +226,7 @@ function drawRadar(){const L=LIST.filter(e=>e.pc>=1e-12),shapes=[],ann=[];
 async function pick(id){sel=id;$('scale').value=1;$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';render();await openSel();}
 async function openSel(){$('dempty').hidden=true;$('dbody').hidden=false;await show();}
 async function show(){const my=++tok,s=+$('scale').value;
-  const d=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();if(my!==tok)return;D=d;
+  const d=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();if(my!==tok)return;D=d;whatif();
   $('db').innerHTML=`<span class="pill p-${d.tier_scaled}">${LAB[d.tier_scaled]} RISK</span>${d.demo?'<span class="badge demo">DEMO</span>':''}${d.override?`<span class="badge ovr">${esc(d.override.status)}</span> <span class="dim">${esc(d.override.note||'')}</span>`:''}`;
   $('dt').innerHTML=nm(d);$('m1').textContent=short(d.pc_scaled);$('m1').className='big t-'+d.tier_scaled;
   $('m2').textContent=hrs(d);$('m3').textContent=d.miss_km.toFixed(1)+' km';
@@ -282,5 +288,18 @@ async function proof(){try{const d=await cerr(await fetch('/triage-proof'));
    xaxis:{type:'log',title:'alerts reviewed, best first',gridcolor:GRID},yaxis:{title:'share of simulated risk captured',range:[0,1.02],tickformat:'.0%',gridcolor:GRID},legend:{orientation:'h',y:-0.35}}),{displayModeBar:false,responsive:true});
   $('pfs').innerHTML=`To capture 90% of simulated collisions, review <b>${d.pc.need90}</b> alerts ranked by risk, versus <b>${d.distance.need90}</b> ranked by distance (of ${d.events}). <span class="dim">Simulated under our own uncertainty model${d.radius_scale>1?`, with the hard-body radius ×${d.radius_scale} so enough collisions occur`:''} (${d.hits} simulated collisions). It shows how well each ordering works, not a real-world guarantee.</span>`;}
  catch(e){$('pfs').textContent='Not available: '+e.message;}}
+let view='events',wt=null;
+function objRows(){const q=$('q').value.toLowerCase(),M={};
+  LIST.filter(e=>!tier||e.tier===tier).forEach(e=>e.norad.forEach((n,k)=>{if(!n)return;const o=M[n]||(M[n]={n,name:e.names[k],ev:[]});o.ev.push(e);}));
+  const O=Object.values(M).filter(o=>!q||(o.name+' '+o.n).toLowerCase().includes(q)).map(o=>({...o,tot:o.ev.reduce((s,e)=>s+e.pc,0),top:o.ev.reduce((a,b)=>a.pc>=b.pc?a:b),near:Math.min(...o.ev.map(e=>e.miss_km))})).sort((a,b)=>b.tot-a.tot).slice(0,200);
+  $('rows').innerHTML=O.length?O.map(o=>`<tr class="row" data-n="${o.n}"><td><span class="pill p-${o.top.tier}">${LAB[o.top.tier]}</span></td><td>${esc(o.name)} <span class="dim">#${o.n}</span></td><td>${o.ev.length}</td><td>${o.near.toFixed(1)} km</td><td class="t-${o.top.tier}"><b>${short(o.tot)}</b></td></tr>`).join(''):'<tr><td colspan="5" class="dim">No objects match.</td></tr>';
+  document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>{$('q').value=r.dataset.n;view='events';$('vMode').textContent='By object';render();});}
+$('vMode').onclick=()=>{view=view==='events'?'objects':'events';$('vMode').textContent=view==='events'?'By object':'By event';render();};
+async function whatif(){if(sel==null)return;const dv=+$('dv').value;
+  try{const w=await (await fetch(`/events/${sel}/whatif?dv=${dv}&sigma_scale=${$('scale').value}`)).json();if(w.detail){$('wtxt').textContent=w.detail;Plotly.purge('wcurve');return;}
+  $('wtxt').innerHTML=`${dv===0?'With no burn':`A ${Math.abs(dv*1000).toFixed(0)} mm/s in-track burn by ${esc(w.name)} (${dv>0?'speeding up':'slowing down'})`}, ${w.hours.toFixed(0)} h before closest approach, would change the miss from <b>${w.miss_before.toFixed(1)} km</b> to <b>${w.miss_after.toFixed(1)} km</b> and the chance of collision from <b>${oneIn(w.pc_before)}</b> to <b>${oneIn(w.pc_after)}</b>.`;
+  Plotly.react('wcurve',[{x:w.curve.dv.map(x=>x*1000),y:w.curve.pc.map(p=>p>1e-12?p:null),mode:'lines',line:{color:cv('--accent')}},{x:[dv*1000],y:[w.pc_after>1e-12?w.pc_after:null],mode:'markers',marker:{color:cv('--amber'),size:11}}],
+   lay({margin:{l:56,r:8,t:4,b:38},showlegend:false,xaxis:{title:'in-track burn (mm/s)',gridcolor:GRID},yaxis:{type:'log',title:'collision risk',gridcolor:GRID}}),CFG);}catch(e){}}
+$('dv').oninput=()=>{clearTimeout(wt);wt=setTimeout(whatif,120);};
 assump().then(loadList).then(proof);
 </script></body></html>
