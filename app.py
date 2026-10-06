@@ -16,6 +16,7 @@ from screen import screen, _jd
 DB = "data/overrides.db"
 EVENTS = {}  # id -> raw event, with base assessment, sweep and ranks
 START = None
+SOURCE = ""
 
 
 def db():
@@ -40,10 +41,11 @@ def rank_all():
 
 
 def build():
-    global START
+    global START, SOURCE
     START = datetime.now(timezone.utc)
     jd, fr = _jd(START)
     objs, source = tles.load(jd + fr)
+    SOURCE = source
     raw = screen(objs, START)
     pair_n = {}
     for e in raw:
@@ -90,15 +92,16 @@ def summary(e, ovr=None):
     return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "tca": e["tca"].isoformat(),
             "miss_km": e["base"]["miss_km"], "pc": e["base"]["pc"], "rank_dist": e["rank_dist"],
             "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e["sweep"]["pc_max"], "pc_min": e["sweep"]["pc_min"],
-            "peak_scale": e["sweep"]["peak_scale"], "loss": loss, "loss_tier": pc.loss_tier(loss),
+            "peak_scale": e["sweep"]["peak_scale"], "sigma_miss_km": e["base"]["sigma_miss_km"],
+            "mahalanobis": e["base"]["mahalanobis"], "max_age_days": max(e["age_days"]), "loss": loss, "loss_tier": pc.loss_tier(loss),
             "demo": e.get("demo"), "override": ovr.get(e["id"]) if ovr is not None else override_of(e["id"])}
 
 
 @app.get("/assumptions")
 def assumptions():
-    return {"statement": "TLEs carry no covariance. All sigma values below are ASSUMED, not measured. "
+    return {"data_source": SOURCE, "statement": "TLEs carry no covariance. All sigma values below are ASSUMED, not measured. "
                          "A real CDM covariance (POST /cdm) replaces them for that event.",
-            "classes (sigma0_rtn_km radial/in-track/cross-track, growth_km_per_day, value, source)":
+            "classes":
                 {k: {"sigma0_rtn_km": v["sigma0"], "growth_km_per_day": v["growth"], "value": v["value"], "source": v["source"]}
                  for k, v in config.CLASSES.items()},
             "class_rule": "station by name keywords, debris if name has DEB or R/B, otherwise active payload",
