@@ -241,6 +241,8 @@ def ingest_cdm(body: CdmIngest):
         raise HTTPException(422, "relative velocity too small")
     covs = [cov_km2(o.cov_rtn_m2) for o in objs]
     tca = body.tca if body.tca.tzinfo else body.tca.replace(tzinfo=timezone.utc)
+    if not datetime.now(timezone.utc) <= tca <= START + timedelta(hours=config.HORIZON_H):
+        raise HTTPException(422, f"TCA must be in the future and within the {config.HORIZON_H} h horizon")
     e = {"id": f"cdm-{sum(k.startswith('cdm-') for k in EVENTS) + 1}", "source": "CDM", "names": (objs[0].name, objs[1].name),
          "norad": (0, 0), "tca": tca, "t_s": (tca - START).total_seconds(), "r": tuple(r), "v": tuple(v),
          "age_days": (0.0, 0.0), "cdm": covs}
