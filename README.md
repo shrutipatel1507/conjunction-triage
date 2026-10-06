@@ -4,69 +4,64 @@
 
 ### Risk-first satellite conjunction triage using Probability of Collision (Pc)
 
-**Don't rank by distance. Rank by risk.**
-
----
+> **Don't rank by distance. Rank by risk.**
 
 ConjunctionTriage analyzes satellite close approaches and ranks them by **Probability of Collision (Pc)** instead of miss distance alone. It is a **human-in-the-loop decision-support system** that helps operators **identify, understand, verify, and audit** potentially risky conjunctions.
 
-<!-- Add a dashboard screenshot or GIF here:
-![Dashboard](docs/dashboard.png)
--->
+---
 
-## 📑 Table of Contents
+## 🧭 Navigation
 
-- [Highlights](#-highlights)
-- [Quick Start](#-quick-start)
-- [How It Works](#-how-it-works)
-- [Why Probability of Collision?](#-why-probability-of-collision)
-- [Uncertainty Model](#-uncertainty-model)
-- [Key Features](#-key-features)
-- [Demo Walkthrough](#-demo-walkthrough)
-- [API Endpoints](#-api-endpoints)
-- [Technology Stack](#-technology-stack)
-- [Limitations](#-limitations)
-- [Future Scope](#-future-scope)
-- [Team](#-team)
+[✨ Highlights](#-highlights) · [⚡ Quick Start](#-quick-start) · [🛰️ How It Works](#️-how-it-works) · [🎯 Why Pc?](#-why-probability-of-collision) · [📐 Uncertainty](#-uncertainty-model) · [📊 Features](#-key-features) · [🎬 Demo](#-demo-walkthrough) · [🔌 API](#-api-endpoints) · [🗂️ Structure](#️-project-structure) · [🛠️ Stack](#️-technology-stack) · [⚠️ Limitations](#️-limitations) · [🚀 Roadmap](#-future-scope) · [👥 Team](#-team)
 
 ---
 
 ## ✨ Highlights
 
 | 🎯 Risk Ranking | 📊 Pc Analysis | 🔬 Verification | 📋 Audit |
-|---|---|---|---|
+|:---:|:---:|:---:|:---:|
 | Rank by collision probability | Covariance dilution sweep | Monte Carlo + Chan series | Human decisions logged |
-| Not just miss distance | 0.5× → 3× | 2M / 20M samples | CSV export |
+| *Not just miss distance* | *0.5× → 3×* | *2M / 20M samples* | *CSV export* |
 
 ---
 
 ## ⚡ Quick Start
 
-**1. Install all dependencies**
+### 1️⃣ Clone the repository
+
+```bash
+git clone https://github.com/shrutipatel1507/conjunction-triage.git
+cd conjunction-triage
+```
+
+### 2️⃣ Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-**2. Start the application**
+### 3️⃣ Start the application
 
 ```bash
 python -m uvicorn app:app
 ```
 
-**3. Open the dashboard** → **http://localhost:8000**
+### 4️⃣ Open the dashboard
 
-> ⏱️ Startup takes about **30 seconds** for ~2,000 objects.
+👉 **http://localhost:8000**
 
-**Run the tests**
+> ⏱️ **Startup takes about 30 seconds** for ~2,000 objects.
+
+### 🧪 Run the tests
 
 ```bash
 python -m pytest tests
 ```
 
-**Offline?** The app automatically falls back to a small simulated dataset.
+### 🌐 Offline or want fresh data?
 
-**Force a fresh TLE download**
+- **Offline?** The app automatically falls back to a small simulated dataset.
+- **Force a fresh TLE download** by deleting the cache:
 
 ```bash
 # Linux / macOS
@@ -82,26 +77,26 @@ del data\tles.txt
 
 ```mermaid
 flowchart TD
-    A[CelesTrak TLEs] --> B["SGP4 propagation<br/>72 h, 60 s step"]
-    B --> C["Perigee / apogee prefilter"]
-    C --> D["KD-tree spatial screening"]
-    D --> E["TCA refinement<br/>candidates with miss &lt; 20 km"]
-    E --> F["RTN covariance estimation"]
-    F --> G["Encounter-plane projection"]
-    G --> H["Foster Pc"]
-    H --> I["Pc-based ranking"]
-    I --> J["Why Flagged + Dashboard + Audit"]
+    A["🌐 CelesTrak TLEs"] --> B["🛰️ SGP4 propagation<br/>72 h, 60 s step"]
+    B --> C["🔎 Perigee / apogee prefilter"]
+    C --> D["🌲 KD-tree spatial screening"]
+    D --> E["⏱️ TCA refinement<br/>candidates with miss &lt; 20 km"]
+    E --> F["📐 RTN covariance estimation"]
+    F --> G["🎯 Encounter-plane projection"]
+    G --> H["🧮 Foster Pc"]
+    H --> I["🔴 Pc-based ranking"]
+    I --> J["🧠 Why Flagged + 📊 Dashboard + 📋 Audit"]
 ```
 
 | Stage | What happens |
-|---|---|
-| **Ingest** | TLEs are pulled from CelesTrak (cached in `data/tles.txt`). |
-| **Propagate** | SGP4 propagates all objects over 72 hours at 60-second steps. |
-| **Screen** | Perigee/apogee prefilter, then KD-tree screening and TCA refinement. Only candidates with miss distance under 20 km continue. |
-| **Uncertainty** | Assumed RTN covariance per object, based on object class and TLE age. |
-| **Project** | Combined covariance is projected onto the encounter plane (perpendicular to relative velocity). |
-| **Score** | Foster Pc is computed, then conjunctions are ranked by Pc. |
-| **Explain & audit** | Dashboard shows a readable "Why Flagged" and records human decisions. |
+|:---|:---|
+| 🌐 **Ingest** | TLEs are pulled from CelesTrak and cached in `data/tles.txt`. |
+| 🛰️ **Propagate** | SGP4 propagates all objects over 72 hours at 60-second steps. |
+| 🔎 **Screen** | Perigee/apogee prefilter, then KD-tree screening and TCA refinement. Only candidates with a miss distance under 20 km continue. |
+| 📐 **Uncertainty** | Assumed RTN covariance per object, based on object class and TLE age. |
+| 🎯 **Project** | The combined covariance is projected onto the encounter plane (perpendicular to relative velocity). |
+| 🧮 **Score** | Foster Pc is computed, then conjunctions are ranked by Pc. |
+| 🧠 **Explain & audit** | The dashboard shows a readable "Why Flagged" and records human decisions. |
 
 ---
 
@@ -109,28 +104,40 @@ flowchart TD
 
 A smaller miss distance does **not** automatically mean higher collision risk. Pc also depends on:
 
-- 📍 Position uncertainty
-- 🚀 Relative velocity
-- 📐 Encounter geometry
-- 🛰️ Object size
-- ⏱️ TLE age
-- 📊 Covariance
+| Factor | Why it matters |
+|:---|:---|
+| 📍 **Position uncertainty** | A large uncertainty cloud can overlap the other object even at a long miss distance. |
+| 🚀 **Relative velocity** | Changes how long the objects stay close and how the encounter plane is oriented. |
+| 📐 **Encounter geometry** | Determines how the combined covariance projects onto the encounter plane. |
+| 🛰️ **Object size** | Larger hard-body radius means a larger collision cross-section. |
+| ⏱️ **TLE age** | Older TLEs are less accurate, so uncertainty grows. |
+| 📊 **Covariance** | The shape and size of the uncertainty directly drive Pc. |
 
-**ConjunctionTriage ranks by Pc rather than distance alone**, so a 5 km miss with large, poorly known uncertainty can outrank a 1 km miss that is tightly constrained.
+**ConjunctionTriage ranks by Pc, not distance alone**, so a 5 km miss with large, poorly known uncertainty can outrank a 1 km miss that is tightly constrained.
+
+### 🧮 The Foster method
+
+In the encounter plane, Pc is the integral of the combined 2D Gaussian position uncertainty over the circular hard-body region:
+
+$$
+P_c = \frac{1}{2\pi\sigma_x\sigma_z}\iint_{x^2+z^2 \le R^2} \exp\left[-\frac{1}{2}\left(\frac{(x-x_m)^2}{\sigma_x^2}+\frac{(z-z_m)^2}{\sigma_z^2}\right)\right] dx\,dz
+$$
+
+where $R$ is the combined hard-body radius and $(x_m, z_m)$ is the miss vector in the encounter plane.
 
 ---
 
 ## 📐 Uncertainty Model
 
-TLEs carry no covariance, so ConjunctionTriage uses assumed **1σ uncertainties** in:
+TLEs carry no covariance, so ConjunctionTriage uses assumed **1σ uncertainties** in three directions:
 
-```text
-Radial • In-track • Cross-track
-```
+| 🔵 Radial | 🟢 In-track | 🟠 Cross-track |
+|:---:|:---:|:---:|
 
 These depend on **object class** and **TLE age**. The two object covariances are combined and projected onto the encounter plane before Pc is calculated.
 
-> **Why this matters:** a wider uncertainty cloud can change Pc significantly. A low Pc should not be read as "safe" without considering the underlying uncertainty assumptions. That is exactly why the dashboard exposes a covariance sweep.
+> [!IMPORTANT]
+> A wider uncertainty cloud can change Pc significantly. A low Pc should not be read as "safe" without considering the underlying uncertainty assumptions. That is exactly why the dashboard exposes a covariance sweep.
 
 ---
 
@@ -149,12 +156,13 @@ Pc is computed across a covariance scale range:
 The dashboard plots the **Pc curve** and highlights the **maximum Pc** across the sweep.
 
 ### 🔬 Independent Verification
-Cross-check the primary Foster Pc with:
+
+Cross-check the primary Foster Pc with two independent methods:
 
 | Method | Detail |
-|---|---|
-| **Monte Carlo** | 2 million or 20 million samples |
-| **Analytical** | Independent Chan-series Pc calculation |
+|:---|:---|
+| 🎲 **Monte Carlo** | 2 million or 20 million samples |
+| 🧮 **Analytical** | Independent Chan-series Pc calculation |
 
 ### 💥 Expected Loss
 
@@ -162,27 +170,29 @@ Cross-check the primary Foster Pc with:
 Expected Loss = Pc × Object Value
 ```
 
-Object priority is modeled as `Crewed > Active > Debris`. This is **advisory only** and never triggers autonomous action.
+Object priority is modeled as **Crewed > Active > Debris**.
+
+> [!NOTE]
+> Expected Loss is **advisory only** and never triggers autonomous action.
 
 ### 🧠 "Why Flagged?"
 A readable explanation of the factors behind each conjunction's rank, instead of bare numbers.
 
 ### 📋 Human-in-the-Loop Audit
+
 Operators record decisions through a simple workflow:
 
 ```text
 Review → Escalate → Dismiss
 ```
 
-Each audit record stores:
-
 | Field | Description |
-|---|---|
-| Timestamp | When the decision was made |
-| Operator | Who made it |
-| Decision | Review / Escalate / Dismiss |
-| Note | Free-text rationale |
-| Pc at decision time | Snapshot of the computed value |
+|:---|:---|
+| 🕒 **Timestamp** | When the decision was made |
+| 👤 **Operator** | Who made it |
+| ✅ **Decision** | Review / Escalate / Dismiss |
+| 📝 **Note** | Free-text rationale |
+| 📊 **Pc at decision time** | Snapshot of the computed value |
 
 The computed Pc is **never changed** by an operator override. Records export to **CSV**.
 
@@ -194,40 +204,63 @@ The assumed covariance model can be replaced with real **Conjunction Data Messag
 ## 🎬 Demo Walkthrough
 
 | Step | Action | What to show |
-|---|---|---|
-| **01 Compare** | Distance-ranked vs risk-ranked list | How the ordering changes |
-| **02 DEMO-A** | Open **DEMO-A** | ~5 km miss distance, yet ranked near the top by risk |
-| **03 Understand** | Open **Why Flagged** | The factors driving the rank |
-| **04 Explore** | Move the covariance slider | How Pc responds |
-| **05 Verify** | Run Monte Carlo + Chan series | Independent agreement with Foster Pc |
-| **06 Audit** | Escalate, then open the **Audit Log** | Human decision tracking |
+|:---:|:---|:---|
+| **01** 🔀 | **Compare** distance-ranked vs risk-ranked list | How the ordering changes |
+| **02** 🛰️ | Open **DEMO-A** | ~5 km miss distance, yet ranked near the top by risk |
+| **03** 🧠 | Open **Why Flagged** | The factors driving the rank |
+| **04** 🎚️ | Move the **covariance slider** | How Pc responds |
+| **05** 🔬 | Run **Monte Carlo + Chan series** | Independent agreement with Foster Pc |
+| **06** 📋 | **Escalate**, then open the **Audit Log** | Human decision tracking |
 
 ---
 
 ## 🔌 API Endpoints
 
 | Method | Endpoint | Purpose |
-|---|---|---|
+|:---:|:---|:---|
 | `POST` | `/cdm` | Submit CDM covariance data |
 | `POST` | `/cdm/ingest` | Ingest CDM data into the pipeline |
 
-> With the app running, FastAPI's interactive docs are typically available at **http://localhost:8000/docs**.
+> 💡 With the app running, FastAPI's interactive docs are typically available at **http://localhost:8000/docs**.
+
+---
+
+## 🗂️ Project Structure
+
+```text
+conjunction-triage/
+├── app.py              # FastAPI application and API routes
+├── config.py           # Configuration and assumptions
+├── tles.py             # TLE loading and caching
+├── screen.py           # Conjunction screening
+├── pc.py               # Probability of Collision calculations
+├── explain.py          # "Why Flagged" explanations
+├── demo.py             # Demo scenarios (e.g. DEMO-A)
+├── static/
+│   └── index.html      # Dashboard UI
+├── tests/              # Pytest test suite
+├── assets/
+│   └── banner.svg      # README banner
+├── data/
+│   └── tles.txt        # Cached TLE data
+└── requirements.txt    # Python dependencies
+```
 
 ---
 
 ## 🛠️ Technology Stack
 
 | Technology | Purpose |
-|---|---|
-| 🐍 Python | Core processing |
-| 🛰️ SGP4 | Orbital propagation |
-| 🔢 NumPy | Numerical computation |
-| 📐 SciPy | KD-tree and scientific calculations |
-| ⚡ FastAPI | Backend / API |
-| 📊 Monte Carlo | Pc verification |
-| 🧮 Chan series | Independent Pc check |
-| 🌐 CelesTrak | TLE data source |
-| 🧪 Pytest | Testing |
+|:---|:---|
+| 🐍 **Python** | Core processing |
+| 🛰️ **SGP4** | Orbital propagation |
+| 🔢 **NumPy** | Numerical computation |
+| 📐 **SciPy** | KD-tree and scientific calculations |
+| ⚡ **FastAPI** | Backend / API |
+| 🎲 **Monte Carlo** | Pc verification |
+| 🧮 **Chan series** | Independent Pc check |
+| 🌐 **CelesTrak** | TLE data source |
+| 🧪 **Pytest** | Testing |
 
 ---
 
@@ -235,13 +268,13 @@ The assumed covariance model can be replaced with real **Conjunction Data Messag
 
 > **ConjunctionTriage is a prototype decision-support system.**
 
-- TLE accuracy is typically **km-class** and degrades with age.
-- TLEs lack the covariance used by operational conjunction systems.
-- Default covariance values are **assumptions**, not measurements.
-- Hard-body radii are assumed from object class.
-- No live operational CDM feed is currently used.
-- Object classes are inferred from object names.
-- Results may shift slightly between restarts because screening starts from the current time.
+- 📉 TLE accuracy is typically **km-class** and degrades with age.
+- 📊 TLEs lack the covariance used by operational conjunction systems.
+- 🧪 Default covariance values are **assumptions**, not measurements.
+- 🛰️ Hard-body radii are assumed from object class.
+- 📡 No live operational CDM feed is currently used.
+- 🏷️ Object classes are inferred from object names.
+- 🔄 Results may shift slightly between restarts because screening starts from the current time.
 
 > [!CAUTION]
 > **ConjunctionTriage must not be used as the sole basis for spacecraft maneuver decisions or any other safety-critical operation.** A human operator remains responsible for the final decision.
@@ -250,37 +283,29 @@ The assumed covariance model can be replaced with real **Conjunction Data Messag
 
 ## 🚀 Future Scope
 
-- [ ] Real-time CDM ingestion
-- [ ] Higher-quality covariance data
-- [ ] Historical conjunction tracking and Pc trend analysis
-- [ ] Improved object classification
-- [ ] Advanced uncertainty models
-- [ ] Maneuver simulation
-- [ ] Operational data integration
+- [ ] 📡 Real-time CDM ingestion
+- [ ] 📊 Higher-quality covariance data
+- [ ] 🕰️ Historical conjunction tracking and Pc trend analysis
+- [ ] 🏷️ Improved object classification
+- [ ] 🧠 Advanced uncertainty models
+- [ ] 🛠️ Maneuver simulation
+- [ ] 🔗 Operational data integration
 
 ---
 
 ## 👥 Team
 
-**Team ConjunctionTriage**
+### **Team ConjunctionTriage**
 
-| | |
-|---|---|
-| 👩‍💻 **Shruti** | |
-| 👩‍💻 **Muskaan** | |
-| 👩‍💻 **Simrat** | |
-| 👨‍💻 **Bhupati** | |
+| 👩‍💻 Shruti | 👩‍💻 Muskaan | 👩‍💻 Simrat | 👨‍💻 Bhupati |
+|:---:|:---:|:---:|:---:|
 
 🤖 *Built with Claude Code, reviewed and committed by the team.*
 
 ---
-
-<div align="center">
 
 ## 🛰️ ConjunctionTriage
 
 ### From close approaches → to risk-aware decisions.
 
 **Don't rank by distance. Rank by risk.**
-
-</div>
