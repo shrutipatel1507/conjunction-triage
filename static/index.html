@@ -47,7 +47,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
 <body>
 <div id="banner">Decision support only: a human decides.</div>
 <div class="wrap">
-<header><h1>ConjunctionTriage</h1><p>Helps satellite operators decide which close approaches deserve attention.</p><span class="chip">data: <b id="src">–</b></span></header>
+<header><h1>ConjunctionTriage</h1><p>Helps satellite operators decide which close approaches deserve attention.</p><span class="chip">data: <b id="src">–</b></span> <span class="chip" id="scl"></span></header>
 <div class="steps">
  <div class="step"><div class="ic">🔭</div><b>1. Find close approaches</b>Scan the next 72 hours for satellites passing near each other.</div>
  <div class="step"><div class="ic">🎲</div><b>2. Estimate collision risk</b>Include how uncertain each object's position is, not just the distance.</div>
@@ -79,12 +79,12 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
  <div class="ctl"><span>How uncertain are we?</span><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"><span class="dim">More</span></div>
  <div class="box" id="what"></div>
  <h3>Your decision</h3>
- <input type="text" id="note" placeholder="Add a note (optional)" style="width:100%">
+ <input type="text" id="note" placeholder="Add a note (optional)" style="width:100%"><input type="text" id="op" placeholder="Your name (optional)" maxlength="60" style="width:100%;margin-top:6px">
  <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
  <p class="dim">Your decision is logged. The computed risk stays visible.</p>
  <details id="adv"><summary>Advanced details</summary>
   <div class="box" id="advtxt"></div><div id="curve" style="height:260px"></div>
-  <button id="verify">Run verification</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
+  <button id="verify">Run verification</button> <button id="verify20" data-n="20000000">Run 20M samples</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
 </div>
 <div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="audit"></div></div></div>
 <div class="ov" id="ovAss"><div><button class="x">Close</button><div id="assump"></div></div></div>
@@ -104,7 +104,7 @@ function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.t
   if(e.sigma_miss_km>=e.miss_km)return `Their positions are uncertain by about ±${sg} km (${age}-day-old data), as large as the gap, so the risk is ${e.tier==='GREEN'?'still low':'real'}.`;
   if(e.mahalanobis>=4)return `Their positions are well known (±${sg} km), so a ${m} km gap is safe.`;
   return `Their positions are known to about ±${sg} km against a ${m} km gap.`;}
-const badges=e=>(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
+const badges=e=>(e.source==='CDM'?'<span class="badge" style="color:#7fe0ff;border-color:#2a7a99">CDM</span>':'')+(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
@@ -120,7 +120,7 @@ async function loadList(){
   allList();drawTl();
 }
 function allList(){const q=$('q').value.toLowerCase();
-  $('allt').innerHTML=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q)).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
+  const f=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q));$('allt').innerHTML=(f.length>300?`<tr><td colspan=4 class="dim">Showing the top 300 of ${f.length}. Search to narrow down.</td></tr>`:'')+f.slice(0,300).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
   document.querySelectorAll('#allt tr').forEach(r=>r.onclick=()=>open(r.dataset.id));}
 
 function drawTl(){if(!$('tld').open)return;const L=LIST.filter(e=>e.pc>=1e-12);
@@ -137,7 +137,7 @@ async function show(){
    <div style="margin-top:8px"><b>Suggested action:</b> ${esc(d.action)}</div>`;
   const past=d.sweep.pc_max>0&&d.sigma_scale>d.sweep.peak_scale&&d.pc_scaled<d.sweep.pc_max;
   $('what').innerHTML=`Chance of collision at this setting: <b>${oneIn(d.pc_scaled)}</b> (${LAB[d.tier_scaled]})`+(past?`<br><span style="color:var(--amber)">At this setting the risk only looks lower because we are less sure where the objects are. It is not proof of safety.</span>`:'');
-  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · worst case over σ ×0.5–3: ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
+  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · Pc max (σ ×0.5–3): ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
   plot(d);if($('adv').open)curve(d);
 }
 function plot(d){const cols=['#5aaeff','#8a9cff','#b894ff'],nms=['likely','possible','unlikely'],tr=[];
@@ -151,25 +151,26 @@ function curve(d){const w=d.sweep;
   Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:'#5aaeff'}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:'#ffb429',size:12}}],
    {paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:60,r:10,t:8,b:40},xaxis:{title:'sigma scale',gridcolor:'#1d2740'},yaxis:{type:'log',title:'Pc',gridcolor:'#1d2740'},legend:{orientation:'h',y:-0.35}},{displayModeBar:false,responsive:true});}
 async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;
-  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet.';}
-async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;
-  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius ${a.hard_body_radius_km*1000} m.</p>
-  <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
-  <p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
+  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.operator||'')}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet.';}
+async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;$('scl').textContent=`${a.scale.objects} objects, ${a.scale.pairs_after_prefilter.toLocaleString('en-US')} pairs after prefilter, ${a.scale.startup_s} s startup`;
+  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius: ${esc(a.hard_body_radius)}.</p>
+  <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Hard-body radius</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${v.hbr_km*1000} m</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
+  <p><b>Pc max (σ ×0.5–3)</b> is the highest collision chance found when every uncertainty is scaled from ×0.5 to ×3. It drives the robust, worst-case view.</p><p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
 
 $('close').onclick=()=>$('drawer').classList.remove('show');
 $('showAll').onclick=()=>{$('all').hidden=!$('all').hidden;$('showAll').textContent=$('all').hidden?'Show all events':'Hide all events';};
 $('q').oninput=allList;$('tld').ontoggle=drawTl;$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
 $('scale').oninput=()=>{clearTimeout(timer);timer=setTimeout(show,100);};
 document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(!sel)return;
-  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,sigma_scale:+$('scale').value})});
+  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,operator:$('op').value,sigma_scale:+$('scale').value})});
   $('note').value='';await loadList();await show();});
-$('verify').onclick=async()=>{if(!sel)return;$('vres').textContent='running…';
-  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
+$('verify').dataset.n=2000000;
+[$('verify'),$('verify20')].forEach(b=>b.onclick=async()=>{if(!sel)return;$('vres').textContent='running…';
+  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}&samples=${b.dataset.n}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
   if(v.mc_pc===null){$('vres').innerHTML=`${head}<br>${esc(v.note)}`;return;}
   const rm=(v.radius_km*1000).toFixed(0);
-  $('vres').innerHTML=`${head}<br>`+(v.inflated?`Check done at inflated radius ${rm} m to get enough samples; headline uses ${(D.hbr_km*1000).toFixed(0)} m.<br>`:`Check done at the real ${rm} m radius.<br>`)
-   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)}</b> (${v.hits} hits, error ${(v.rel_error*100).toFixed(1)}%). Both methods agree: <b>${v.rel_error<0.1?'yes':'no'}</b>.`;};
+  $('vres').innerHTML=`${head}<br>`+(v.inflated?`${esc(v.note)}<br>`:`Check done at the real ${rm} m radius.<br>`)
+   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)}</b> (${v.hits} hits, error ${(v.rel_error*100).toFixed(1)}%). Both methods agree: <b>${v.rel_error<0.1?'yes':'no'}</b>.<br>Second method (Chan series, approximate for non-circular uncertainty): <b>${v.chan_pc.toExponential(1)}</b>.`;});
 $('bAss').onclick=()=>$('ovAss').classList.add('show');$('bAud').onclick=()=>{allAudit();$('ovAud').classList.add('show');};
 document.querySelectorAll('.ov .x').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('show'));
 assump();loadList();
