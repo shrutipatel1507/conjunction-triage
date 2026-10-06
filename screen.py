@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.optimize import minimize_scalar
+from scipy.spatial import cKDTree
 from sgp4.api import SatrecArray, jday
 from config import MISS_KM, HORIZON_H, STEP_S, MIN_VREL
 
@@ -11,35 +12,50 @@ def _jd(dt):
     return jd, fr
 
 
+stats = {"pairs": 0}
+VMAX = 16.0  # km/s, upper bound on LEO relative speed
+
+
 def screen(objs, start):
     """Find conjunctions with miss < MISS_KM within the horizon. Returns raw event dicts."""
     jd0, fr0 = _jd(start)
     t = np.arange(0, HORIZON_H * 3600 + 1, STEP_S, dtype=float)
     err, pos, vel = SatrecArray([o["sat"] for o in objs]).sgp4(np.full_like(t, jd0), fr0 + t / 86400.0)
     ok = ~err.any(axis=1)
+    pos[~ok] = 1e9 + 1e4 * np.arange(len(objs))[~ok, None, None]  # park failed objects far away
+    # coarse filter: perigee/apogee shells must overlap within the miss threshold
     rp = np.array([o["sat"].a * (1 - o["sat"].ecco) * RE for o in objs])
     ra = np.array([o["sat"].a * (1 + o["sat"].ecco) * RE for o in objs])
+    nor = np.array([o["norad"] for o in objs])
+    allow = np.triu((rp[:, None] <= ra[None, :] + MISS_KM) & (rp[None, :] <= ra[:, None] + MISS_KM)
+                    & ok[:, None] & ok[None, :] & (nor[:, None] != nor[None, :]), 1)
+    stats["pairs"] = int(allow.sum())
+
+    # time grid: at each step only pairs inside a radius a 30 s flight can close are examined
+    R = np.sqrt(MISS_KM**2 + (1.1 * VMAX * STEP_S / 2) ** 2)
+    cand = {}
+    for k in range(1, len(t) - 1):
+        pr = cKDTree(pos[:, k]).query_pairs(R, output_type="ndarray")
+        if not len(pr):
+            continue
+        pr = pr[allow[pr[:, 0], pr[:, 1]]]
+        if not len(pr):
+            continue
+        i, j = pr[:, 0], pr[:, 1]
+        d = np.linalg.norm(pos[i, k] - pos[j, k], axis=1)
+        dm = np.linalg.norm(pos[i, k - 1] - pos[j, k - 1], axis=1)
+        dp = np.linalg.norm(pos[i, k + 1] - pos[j, k + 1], axis=1)
+        p, v = pos[j, k] - pos[i, k], vel[j, k] - vel[i, k]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            miss = np.sqrt(np.maximum(d**2 - np.sum(p * v, axis=1) ** 2 / np.sum(v * v, axis=1), 0))  # straight-line estimate
+        for a in np.nonzero((d < dm) & (d <= dp) & (miss < MISS_KM + 15))[0]:
+            cand[(i[a], j[a], k)] = 1
 
     events = []
-    for i in range(len(objs)):
-        if not ok[i]:
-            continue
-        # coarse filter: perigee/apogee shells must overlap within the miss threshold
-        js = np.array([j for j in range(i + 1, len(objs))
-                       if ok[j] and objs[j]["norad"] != objs[i]["norad"]
-                       and rp[i] <= ra[j] + MISS_KM and rp[j] <= ra[i] + MISS_KM], dtype=int)
-        if not len(js):
-            continue
-        dp = pos[js] - pos[i]
-        d = np.linalg.norm(dp, axis=2)
-        vr = np.linalg.norm(vel[js] - vel[i], axis=2)
-        # grid minima, allowing for the true minimum falling between 60 s samples
-        lim = np.sqrt(MISS_KM**2 + (1.5 * vr[:, 1:-1] * STEP_S / 2) ** 2)
-        mins = (d[:, 1:-1] < d[:, :-2]) & (d[:, 1:-1] <= d[:, 2:]) & (d[:, 1:-1] < lim)
-        for a, k in zip(*np.nonzero(mins)):
-            ev = _refine(objs[i], objs[js[a]], jd0, fr0, t[k + 1])
-            if ev:
-                events.append(ev)
+    for i, j, k in cand:
+        ev = _refine(objs[i], objs[j], jd0, fr0, t[k])
+        if ev:
+            events.append(ev)
     return events
 
 

@@ -7,17 +7,17 @@ from config import N_OBJECTS
 CACHE = os.path.join("data", "tles.txt")
 CACHE_MAX_AGE_S = 6 * 3600
 URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP={}&FORMAT=tle"
-GROUPS = ["stations", "iridium-33-debris", "cosmos-2251-debris"]
+GROUPS = ["stations", "iridium-33-debris", "cosmos-2251-debris", "active"]
 
 
 def _fetch():
     texts, used = [], 0
     for g in GROUPS:
-        r = requests.get(URL.format(g), timeout=20)
+        r = requests.get(URL.format(g), timeout=5)
         r.raise_for_status()
         lines = [l.rstrip() for l in r.text.splitlines() if l.strip()]
-        # all stations, then up to 120 Iridium debris, then Cosmos debris fills the rest
-        cap = len(lines) if g == "stations" else 120 if g == GROUPS[1] else N_OBJECTS - used
+        # all stations, then the debris groups, then active satellites fill the rest
+        cap = len(lines) if g == "stations" else N_OBJECTS - used
         n = min(len(lines) // 3, cap)
         used += n
         texts.append("\n".join(lines[: 3 * n]))
@@ -69,16 +69,17 @@ def load(now_jd):
     """Return (objects, source). Cache for 6h; fall back to stale cache, then simulation."""
     os.makedirs("data", exist_ok=True)
     fresh = os.path.exists(CACHE) and time.time() - os.path.getmtime(CACHE) < CACHE_MAX_AGE_S
+    live = False
     if not fresh:
         try:
             text = _fetch()
             with open(CACHE, "w") as f:
                 f.write(text)
-            fresh = True
+            fresh = live = True
         except Exception as e:
             print("TLE fetch failed:", e)
     if os.path.exists(CACHE):
         objs = _parse(open(CACHE).read())
         if objs:
-            return objs, "CelesTrak" + ("" if fresh else " (cached)")
-    return _simulated(now_jd), "simulated (offline)"
+            return objs, "Live CelesTrak" if live else "CelesTrak (cached <6 h)" if fresh else "CelesTrak (stale cache)"
+    return _simulated(now_jd), "Simulated (offline)"
