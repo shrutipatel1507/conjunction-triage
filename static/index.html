@@ -269,11 +269,8 @@ document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(se
   await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,sigma_scale:+$('scale').value})});
   $('note').value='';await loadList();});
 $('verify').onclick=async()=>{if(sel==null)return;$('vres').textContent='Running…';
-  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
-  if(v.mc_pc===null){$('vres').innerHTML=`${head}<br>${esc(v.note)}`;return;}
-  const rm=(v.radius_km*1000).toFixed(0);
-  $('vres').innerHTML=`${head}<br>`+(v.inflated?`Check done at inflated radius ${rm} m to get enough samples; headline uses ${(D.hbr_km*1000).toFixed(0)} m.<br>`:`Check done at the real ${rm} m radius.<br>`)
-   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)}</b> (${v.hits} hits, error ${(v.rel_error*100).toFixed(1)}%). Both methods agree: <b>${v.rel_error<0.1?'yes':'no'}</b>.`;};
+  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),tol=3*Math.sqrt(v.hits)/v.samples;
+  $('vres').innerHTML=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b><br>`+(v.mc_pc===null?esc(v.note):`${v.inflated?esc(v.note)+'<br>':''}Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)} ± ${tol.toExponential(1)}</b> (3σ, ${v.hits} hits). ${v.hits<100?'Too few hits for a tight check.':'Both methods agree: <b>'+(Math.abs(v.mc_pc-v.foster_pc)<=tol?'yes':'no')+'</b>.'}<br>Second method (Chan series, approximate for non-circular uncertainty): <b>${v.chan_pc.toExponential(1)}</b>.`);};
 $('bAss').onclick=()=>$('ovAss').classList.add('show');$('bAud').onclick=()=>{allAudit();$('ovAud').classList.add('show');};
 document.querySelectorAll('.ov .x').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('show'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));});
