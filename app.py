@@ -17,12 +17,16 @@ from explain import why, tasking
 from screen import screen, _jd, closest, stats as screen_stats
 from sgp4.api import Satrec
 
+# The small database file where operator decisions and the audit log are saved.
 DB = "data/overrides.db"
+# Starting value of the audit hash chain (64 zeros).
 GENESIS = "0" * 64
 
 
+# Each audit row gets a fingerprint (SHA-256) of the previous fingerprint plus its own data. Change an old row and the chain breaks.
 def audit_hash(prev, fields):  # SHA-256 over the previous hash plus this row, so edits or deletions break the chain
     return hashlib.sha256((prev + json.dumps(list(fields), separators=(",", ":"))).encode()).hexdigest()
+# Data kept in memory while the server runs: all events, start time, data source, extra checked pairs.
 EVENTS = {}  # id -> raw event, with base assessment, sweep and ranks
 START = None
 SOURCE = ""
@@ -31,6 +35,7 @@ ANALYSES = {}  # ad-hoc two-object checks, not in the ranked list
 SCALE = {}  # objects, pairs after prefilter, startup seconds
 
 
+# Open the database and make sure the tables and columns exist (this also upgrades old databases).
 def db():
     c = sqlite3.connect(DB)
     c.execute("create table if not exists overrides (id text primary key, status text, note text, at text)")
@@ -58,6 +63,7 @@ def tkey(e):  # TCA rounded to the minute: an override only applies to the same 
     return (e["tca"] + timedelta(seconds=30)).strftime("%Y-%m-%d %H:%M")
 
 
+# Work out the main numbers for one event: the base risk, plus the uncertainty sweep (skipped when the risk is negligible, to keep startup quick).
 def refresh(e):
     e["base"] = pc.assess(e)
     e.pop("sweep", None)
@@ -68,12 +74,14 @@ def refresh(e):
         e["sweep"] = pc.sweep(e)
 
 
+# Get the sweep for an event, calculating it only the first time someone asks.
 def sweep_of(e):
     if "sweep" not in e:
         e["sweep"] = pc.sweep(e)
     return e["sweep"]
 
 
+# Give every event two ranks: one by miss distance and one by risk (Pc).
 def rank_all():
     evs = list(EVENTS.values())
     for rank, e in enumerate(sorted(evs, key=lambda e: e["base"]["miss_km"]), 1):
@@ -82,6 +90,7 @@ def rank_all():
         e["rank_pc"] = rank
 
 
+# Runs once at startup: load orbit data, find close approaches, add the demo events, calculate risk and rank everything.
 def build():
     global START, SOURCE, OBJS
     t0 = time.time()
@@ -108,6 +117,7 @@ def build():
 
 
 @asynccontextmanager
+# FastAPI runs this when the server starts: build all the data, then start the background proof calculation.
 async def lifespan(app):
     build()
     proof_refresh()
@@ -117,6 +127,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 
+# Read the operator decisions from the database (ignoring ones that belong to a different encounter).
 def overrides(eid=None):
     c = db()
     try:
@@ -136,6 +147,7 @@ def override_of(eid):
     return overrides(eid).get(eid)
 
 
+# The short version of an event that the list on the page needs.
 def summary(e, ovr=None):
     diff = e["rank_dist"] - e["rank_pc"]
     flag = abs(diff) >= max(config.RANK_FLAG, len(EVENTS) // 20)
@@ -148,6 +160,8 @@ def summary(e, ovr=None):
             "demo": e.get("demo"), "source": e.get("source", "TLE"), "override": ovr.get(e["id"]) if ovr is not None else override_of(e["id"])}
 
 
+# ---- API endpoints: the web page calls these ----
+# Lists every assumption (sigma values, sizes, thresholds) so nothing is hidden.
 @app.get("/assumptions")
 def assumptions():
     return {"data_source": SOURCE, "statement": "TLEs carry no covariance. All sigma values below are ASSUMED, not measured. "
@@ -163,12 +177,14 @@ def assumptions():
             "sigma_growth": "sigma grows with TLE age at TCA"}
 
 
+# All events, highest risk first.
 @app.get("/events")
 def list_events():
     ovr = overrides()
     return sorted((summary(e, ovr) for e in EVENTS.values()), key=lambda s: s["rank_pc"])
 
 
+# Full details of one event. sigma_scale is the uncertainty slider on the page (0.5x to 3x).
 @app.get("/events/{eid}")
 def get_event(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
     e = EVENTS.get(eid)
@@ -188,6 +204,7 @@ def get_event(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
             "ellipses": pc.ellipses(a["C2"], (a["miss_km"], 0.0))}
 
 
+# 'What if we manoeuvre?': a rough estimate of how a small burn changes the miss and the risk. Advice only.
 @app.get("/events/{eid}/whatif")
 def whatif(eid: str, dv: float = Query(0.02, ge=-0.2, le=0.2), hours: float = Query(24, gt=0, le=72),
            sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
@@ -209,6 +226,7 @@ def whatif(eid: str, dv: float = Query(0.02, ge=-0.2, le=0.2), hours: float = Qu
             "curve": {"dv": grid.tolist(), "pc": [after(x)["pc"] for x in grid]}}
 
 
+# Double-checks the Foster result with a Monte Carlo simulation and the Chan formula.
 @app.post("/events/{eid}/verify")
 def verify(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0), samples: int = Query(2_000_000)):
     if samples not in (2_000_000, 20_000_000):
@@ -219,6 +237,7 @@ def verify(eid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0), samples: i
     return pc.monte_carlo(pc.assess(e, sigma_scale), samples)
 
 
+# Search box suggestions: find objects by name or NORAD id.
 @app.get("/objects")
 def find_objects(q: str = Query("", max_length=60)):
     q = q.strip().upper()
@@ -226,6 +245,7 @@ def find_objects(q: str = Query("", max_length=60)):
             if q and (q in o["name"].upper() or str(o["norad"]).startswith(q))][:15]
 
 
+# Shapes of the data the 'Check a pair' page sends us.
 class Obj(BaseModel):
     query: Optional[str] = Field(None, max_length=80)  # name or NORAD id
     tle: Optional[list[str]] = Field(None, min_length=2, max_length=2)  # optional custom TLE lines
@@ -239,6 +259,7 @@ class Analyze(BaseModel):
     sigma_scale: float = Field(1.0, ge=0.5, le=3.0)
 
 
+# Turn what the user typed (a name, a NORAD id or pasted TLE lines) into an object we can use.
 def resolve(o):
     if o.tle:
         try:
@@ -256,6 +277,7 @@ def resolve(o):
     return hits[0]
 
 
+# Build the answer for the pair checker, including 'is this pair also in the main list?'.
 def analysis_view(e, scale):
     a = pc.assess(e, scale)
     close = a["miss_km"] < config.MISS_KM
@@ -269,6 +291,7 @@ def analysis_view(e, scale):
             "main_list": {"id": best["id"], "rank": best["rank_pc"], "of": len(EVENTS)} if best else None}
 
 
+# Check any two objects: find their closest approach and risk. It is not added to the main list unless the user asks.
 @app.post("/analyze")
 def analyze(body: Analyze):
     o1, o2 = resolve(body.obj1), resolve(body.obj2)
@@ -283,6 +306,7 @@ def analyze(body: Analyze):
     return analysis_view(e, body.sigma_scale)
 
 
+# Recalculate a checked pair when the slider moves.
 @app.get("/analyze/{aid}")
 def analyze_again(aid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
     if aid not in ANALYSES:
@@ -290,6 +314,7 @@ def analyze_again(aid: str, sigma_scale: float = Query(1.0, ge=0.5, le=3.0)):
     return analysis_view(ANALYSES[aid], sigma_scale)
 
 
+# The 'Add to triage list' button: puts the checked pair into the main list.
 @app.post("/analyze/{aid}/add")
 def analyze_add(aid: str):
     e = ANALYSES.get(aid)
@@ -302,6 +327,7 @@ def analyze_add(aid: str):
     return summary(e)
 
 
+# The 'does ranking by risk help?' calculation is slow, so we do it once in the background and reuse it (the lock stops two runs at the same time).
 PROOF = {}
 PROOF_LOCK = threading.Lock()
 PROOF_VER = 0
@@ -333,6 +359,7 @@ def proof_refresh():  # recompute in the background whenever the event set or a 
     threading.Thread(target=proof_data, daemon=True).start()
 
 
+# Data for the proof chart: how many alerts you must read to catch 90% of the simulated risk, in risk order versus distance order.
 @app.get("/triage-proof")
 def triage_proof():
     """Simulate true relative positions from each event's covariance, count collisions, compare the two orderings."""
@@ -347,6 +374,7 @@ def triage_proof():
     return out
 
 
+# Real uncertainty numbers from a CDM (an official warning message) can replace our assumed ones.
 class Cov(BaseModel):  # CCSDS CDM RTN position covariance terms, m^2
     CR_R: float
     CT_R: float
@@ -362,6 +390,7 @@ class CDM(BaseModel):
     object2: Optional[Cov] = None
 
 
+# Check a covariance is valid (finite numbers, positive-definite) and convert it from m^2 to km^2.
 def cov_km2(c):
     if not all(np.isfinite(list(c.model_dump().values()))):
         raise HTTPException(422, "covariance terms must be finite")
@@ -371,6 +400,7 @@ def cov_km2(c):
     return m
 
 
+# Replace the assumed uncertainty of an event with real covariance from a CDM.
 @app.post("/cdm")
 def import_cdm(body: CDM):
     e = EVENTS.get(body.event_id)
@@ -403,6 +433,7 @@ class CdmIngest(BaseModel):
     object2: CdmObj
 
 
+# Create a brand-new event from a CDM message (checked for valid numbers and a closest-approach time within the next 72 h).
 @app.post("/cdm/ingest")
 def ingest_cdm(body: CdmIngest):
     objs = (body.object1, body.object2)
@@ -426,6 +457,7 @@ def ingest_cdm(body: CdmIngest):
     return summary(e)
 
 
+# An operator decision: keep watching, escalate or dismiss, with an optional note and name.
 class Override(BaseModel):
     status: Literal["reviewed", "escalated", "dismissed"]
     note: str = ""
@@ -433,6 +465,7 @@ class Override(BaseModel):
     operator: str = Field("", max_length=60)
 
 
+# Save the decision and add it to the tamper-evident audit log. It never changes the computed risk.
 @app.post("/events/{eid}/override")
 def set_override(eid: str, body: Override):
     e = EVENTS.get(eid)
@@ -451,6 +484,7 @@ def set_override(eid: str, body: Override):
     return override_of(eid)
 
 
+# Read the audit log, newest first.
 def audit_rows():
     c = db()
     try:
@@ -471,6 +505,7 @@ def audit():
     return audit_rows()
 
 
+# Walk through the audit log and check every fingerprint still matches (this catches edited or deleted rows).
 @app.get("/audit/verify")
 def audit_verify():
     c = db()
@@ -486,6 +521,7 @@ def audit_verify():
     return {"ok": True, "rows": len(rows), "head": prev}
 
 
+# Download the audit log as a spreadsheet file.
 @app.get("/audit.csv")
 def audit_csv():
     buf = io.StringIO()
@@ -496,6 +532,7 @@ def audit_csv():
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=audit.csv"})
 
 
+# Serve the web page.
 @app.get("/")
 def index():
     return FileResponse("static/index.html")
