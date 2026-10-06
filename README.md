@@ -42,7 +42,7 @@ ConjunctionTriage analyzes satellite close approaches and ranks them by **Probab
 
 ## ⚡ Quick Start
 
-**1. Install dependencies**
+**1. Install all dependencies**
 
 ```bash
 pip install -r requirements.txt
