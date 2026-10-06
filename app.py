@@ -40,7 +40,10 @@ def tkey(e):  # TCA rounded to the minute: an override only applies to the same 
 def refresh(e):
     e["base"] = pc.assess(e)
     e.pop("sweep", None)
-    if e["base"]["pc"] >= 1e-12:  # negligible events get their sweep on demand (keeps startup fast)
+    e["pc_hi"] = e["base"]["pc"]
+    if e["pc_hi"] < 1e-12:  # check x3 first: skip the full sweep only if Pc stays negligible there too
+        e["pc_hi"] = max(e["pc_hi"], pc.assess(e, 3.0)["pc"])
+    if e["pc_hi"] >= 1e-12:  # skipped events get their sweep on demand
         e["sweep"] = pc.sweep(e)
 
 
@@ -116,7 +119,7 @@ def summary(e, ovr=None):
     loss = e["base"]["pc"] * pc.event_value(e)
     return {"id": e["id"], "tier": e["base"]["tier"], "names": e["names"], "tca": e["tca"].isoformat(),
             "miss_km": e["base"]["miss_km"], "pc": e["base"]["pc"], "rank_dist": e["rank_dist"],
-            "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e.get("sweep", {}).get("pc_max"), "pc_min": e.get("sweep", {}).get("pc_min"),
+            "rank_pc": e["rank_pc"], "rank_flag": flag, "pc_max": e["sweep"]["pc_max"] if "sweep" in e else e["pc_hi"], "pc_min": e.get("sweep", {}).get("pc_min"),
             "peak_scale": e.get("sweep", {}).get("peak_scale"), "sigma_miss_km": e["base"]["sigma_miss_km"],
             "mahalanobis": e["base"]["mahalanobis"], "max_age_days": max(e["age_days"]), "loss": loss, "loss_tier": pc.loss_tier(loss),
             "demo": e.get("demo"), "source": e.get("source", "TLE"), "override": ovr.get(e["id"]) if ovr is not None else override_of(e["id"])}

@@ -63,6 +63,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
 <div class="hero"><div class="col"><h3>Ranked by distance only</h3><div id="h1"></div></div><div class="col ours"><h3>Ranked by collision risk (ours)</h3><div id="h2"></div></div></div>
 
 <h2>Needs attention</h2><p class="sub">The few approaches worth a human's time, highest first.</p>
+<p><label><input type="checkbox" id="byMax"> Robust ranking (worst case over sigma ×0.5–3)</label></p>
 <div class="cards" id="cards"></div>
 <p><button id="showAll">Show all events</button></p>
 <div id="all" hidden><input type="search" id="q" placeholder="Search by object name" style="width:100%"><div style="max-height:380px;overflow:auto;margin-top:8px"><table id="allt"></table></div></div>
@@ -112,7 +113,7 @@ async function loadList(){
   $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=oneIn(LIST[0].pc).replace('about ','');
   $('h1').innerHTML=byD.slice(0,5).map((e,i)=>`<div class="hr" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small></div>`).join('');
   $('h2').innerHTML=LIST.slice(0,5).map((e,i)=>{const far=e.rank_dist>5;return `<div class="hr ${far?'hl':''}" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small>${far?`<small class="why">Ranked #${e.rank_dist} by distance, #${e.rank_pc} by risk</small>`:''}</div>`}).join('');
-  const g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(needs).sort((a,b)=>g(a)-g(b)).slice(0,10);
+  const rb=$('byMax').checked,key=e=>rb?Math.max(e.pc,e.pc_max||0):e.pc,g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(e=>needs(e)||(rb&&e.pc_max>=1e-6)).sort((a,b)=>g(a)-g(b)||key(b)-key(a)).slice(0,10);
   $('cards').innerHTML=cards.length?cards.map(e=>`<div class="card b-${e.tier}" data-id="${e.id}"><span class="lab t-${e.tier}">${LAB[e.tier]} RISK</span>${badges(e)}
    <div class="nm">${nm(e)}</div><div>Closest approach in <b>${hrs(e)}</b> · passes <b>${e.miss_km.toFixed(1)} km</b> apart</div>
    <div>Chance of collision: <b>${oneIn(e.pc)}</b></div><div class="dim">${esc(reason(e))}</div></div>`).join(''):'<p class="dim">Nothing needs attention right now.</p>';
@@ -120,7 +121,7 @@ async function loadList(){
   allList();drawTl();
 }
 function allList(){const q=$('q').value.toLowerCase();
-  const f=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q));$('allt').innerHTML=(f.length>300?`<tr><td colspan=4 class="dim">Showing the top 300 of ${f.length}. Search to narrow down.</td></tr>`:'')+f.slice(0,300).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
+  const rb=$('byMax').checked,f=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q));if(rb)f.sort((a,b)=>Math.max(b.pc,b.pc_max||0)-Math.max(a.pc,a.pc_max||0));$('allt').innerHTML=(f.length>300?`<tr><td colspan=4 class="dim">Showing the top 300 of ${f.length}. Search to narrow down.</td></tr>`:'')+f.slice(0,300).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
   document.querySelectorAll('#allt tr').forEach(r=>r.onclick=()=>open(r.dataset.id));}
 
 function drawTl(){if(!$('tld').open)return;const L=LIST.filter(e=>e.pc>=1e-12);
@@ -159,7 +160,7 @@ async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=
 
 $('close').onclick=()=>$('drawer').classList.remove('show');
 $('showAll').onclick=()=>{$('all').hidden=!$('all').hidden;$('showAll').textContent=$('all').hidden?'Show all events':'Hide all events';};
-$('q').oninput=allList;$('tld').ontoggle=drawTl;$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
+$('q').oninput=allList;$('byMax').onchange=loadList;$('tld').ontoggle=drawTl;$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
 $('scale').oninput=()=>{clearTimeout(timer);timer=setTimeout(show,100);};
 document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(!sel)return;
   await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,operator:$('op').value,sigma_scale:+$('scale').value})});
