@@ -1,180 +1,259 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ConjunctionTriage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
-:root{--bg:#0d121c;--panel:#151c2b;--line:#27324a;--fg:#e8eef9;--dim:#9aaac5;--red:#ff5c6c;--amber:#ffb429;--green:#35d89a;--accent:#5aaeff}
+:root{--bg:#070b14;--panel:#0e1526;--raise:#141d34;--line:#222e4c;--fg:#e6ecf8;--dim:#8d9bb8;--accent:#4fd1e8;
+--red:#ff5d6c;--amber:#ffb84d;--green:#4fdca0;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,Segoe UI,sans-serif;overflow-x:hidden}
-.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
-header{padding:22px 0 8px}header h1{margin:0;font-size:30px}header p{margin:4px 0 0;color:var(--dim)}
-.chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:1px 12px;font-size:14px;color:var(--dim);margin-top:8px}
-#banner{background:#3a1c14;color:#ffd2b8;text-align:center;padding:7px;font-weight:600;border-bottom:1px solid #6b3a22}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
-.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.step .ic{font-size:26px}.step b{display:block}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}.stat .n{font-size:34px;font-weight:700}.stat .l{color:var(--dim)}
-h2{font-size:22px;margin:34px 0 6px}.sub{color:var(--dim);margin:0 0 12px}
-.hero{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.col{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.col h3{margin:0 0 8px;font-size:17px}
-.col.ours{border-color:var(--accent)}
-.hr{padding:8px 10px;border-radius:7px;cursor:pointer;border:1px solid transparent}.hr:hover{background:#1c2640}
-.hr.hl{border-color:var(--amber);background:#2a2412}.hr small{display:block;color:var(--dim)}.hr .why{color:var(--amber)}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer}
-.card:hover{background:#1a2338}.b-RED{border-left-color:var(--red)}.b-AMBER{border-left-color:var(--amber)}.b-GREEN{border-left-color:var(--green)}
-.lab{font-weight:700;font-size:14px;letter-spacing:.05em}.t-RED{color:var(--red)}.t-AMBER{color:var(--amber)}.t-GREEN{color:var(--green)}
-.card .nm{font-size:18px;font-weight:600}.card div{margin-top:2px}.dim{color:var(--dim)}
-.badge{font-size:12px;padding:1px 8px;border-radius:9px;border:1px solid var(--line);margin-left:6px;font-weight:500;letter-spacing:0}
-.demo{color:#c9a7ff;border-color:#6d4aa8}.ovr{color:var(--accent);border-color:#2a5d99}.risky{color:var(--amber);border-color:#8a6a1c}
-button,.btn{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px 16px;cursor:pointer;font-size:16px;text-decoration:none}
-button:hover,.btn:hover{border-color:var(--accent)}button.go{background:#173456;border-color:var(--accent)}
-input[type=text],input[type=search]{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:16px}
-table{width:100%;border-collapse:collapse}td{padding:7px 8px;border-bottom:1px solid #1d2740}tr.row{cursor:pointer}tr.row:hover{background:#1a2338}
-footer{margin:36px 0 50px;display:flex;gap:10px;flex-wrap:wrap}
-details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
-.tip{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:#26324d;color:var(--dim);font-size:12px;cursor:help;position:relative;margin-left:4px;font-weight:400}
-.tip:hover::after{content:attr(data-tip);position:absolute;left:22px;top:-4px;width:250px;background:#0a0e16;border:1px solid var(--line);padding:8px 10px;border-radius:6px;color:var(--fg);font-size:14px;line-height:1.4;z-index:30;text-align:left}
-#drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100vw);background:var(--bg);border-left:1px solid var(--accent);box-shadow:-10px 0 40px rgba(0,0,0,.6);overflow-y:auto;overflow-x:hidden;padding:18px 24px 40px;z-index:20;transform:translateX(105%);transition:transform .2s}
-#drawer.show{transform:none}#drawer h3{margin:26px 0 6px;font-size:19px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:8px 0}
-.ctl{display:flex;align-items:center;gap:12px;margin:8px 0}.ctl input[type=range]{flex:1}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:40}
-.ov.show{display:flex}.ov>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;width:min(900px,92vw);max-height:84vh;overflow:auto}
-.ov th{text-align:left;color:var(--dim);font-weight:500;padding:4px 8px}
-@media(max-width:900px){.hero,.cards,.steps,.stats{grid-template-columns:1fr}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 Manrope,system-ui,"Segoe UI",sans-serif;overflow-x:hidden}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,.btn,select{font:inherit;font-size:14px;font-weight:600;background:var(--raise);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+button.go{background:var(--accent);border-color:var(--accent);color:#04202a}
+button.warn{background:var(--red);border-color:var(--red);color:#2a0409}
+input[type=text],input[type=search]{font:inherit;width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 22px}
+header{display:flex;align-items:center;gap:14px;padding:16px 0}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.01em}.brand b{color:var(--accent)}
+.note{font-size:13px;color:var(--amber);border:1px solid var(--line);border-radius:14px;padding:1px 12px}
+.sp{flex:1}.src{font-size:13px;color:var(--dim)}
+
+.strip{display:flex;gap:34px;align-items:flex-end;padding:6px 0 18px;flex-wrap:wrap}
+.strip .n{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1}.strip .l{color:var(--dim);font-size:14px;margin-top:4px}
+.strip .hot{color:var(--red)}.strip h1{margin:0;font-size:15px;font-weight:600;color:var(--dim);max-width:340px;line-height:1.45;margin-left:auto}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{margin:0;font-size:17px;font-weight:700}.sub{color:var(--dim);font-size:14px;margin:2px 0 8px}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--dim);flex-wrap:wrap;margin-top:4px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+
+.list{margin-top:18px}
+.lh{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.lh h2{margin-right:auto}
+.lh input{width:220px}
+.chip{border-radius:16px;padding:3px 13px;font-size:13px}.chip[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.tbl{max-height:460px;overflow-y:auto}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}th{color:var(--dim);font-weight:500;position:sticky;top:0;background:var(--panel)}
+tr.row{cursor:pointer}tr.row:hover{background:var(--raise)}tr.row.sel{background:var(--raise);box-shadow:inset 3px 0 var(--accent)}
+.pill{display:inline-block;font-size:11.5px;font-weight:800;padding:1px 9px;border-radius:10px;letter-spacing:.02em}
+.p-RED{background:#3b1a22;color:var(--red)}.p-AMBER{background:#3a2d14;color:var(--amber)}.p-GREEN{background:#123123;color:var(--green)}
+.t-RED{color:var(--red)}.t-AMBER{color:var(--amber)}.t-GREEN{color:var(--green)}
+.badge{font-size:11.5px;font-weight:600;padding:0 7px;border-radius:9px;border:1px solid var(--line);margin-left:6px;color:var(--dim);white-space:nowrap}
+.demo{color:#c6a4ff;border-color:#6d4aa8}.ovr{color:var(--accent);border-color:var(--accent)}.risky{color:var(--amber);border-color:#8a6a1c}
+.dim{color:var(--dim)}
+
+.big{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:8px 0 2px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.kv div{background:var(--raise);border-radius:8px;padding:8px 12px}.kv b{display:block;font-size:18px}.kv span{font-size:12.5px;color:var(--dim)}
+.sec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.sec h3{margin:0 0 6px;font-size:14.5px;font-weight:700}
+.ctl{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}.ctl input[type=range]{flex:1;min-width:120px;accent-color:var(--accent)}
+.box{background:var(--raise);border-radius:8px;padding:9px 12px;margin:8px 0;font-size:13.5px}
+details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600}
+.tip{display:inline-block;width:17px;height:17px;line-height:16px;text-align:center;border-radius:50%;border:1px solid var(--line);color:var(--dim);font-size:11px;cursor:help;position:relative;margin-left:4px;font-weight:500}
+.tip:hover::after,.tip:focus::after{content:attr(data-tip);position:absolute;left:22px;top:-4px;width:230px;background:#000;border:1px solid var(--line);padding:8px 10px;border-radius:6px;color:var(--fg);font-size:13px;line-height:1.4;z-index:30;text-align:left}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:40}
+.ov.show{display:flex}.ov>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px;width:min(920px,92vw);max-height:84vh;overflow:auto}
+.ov th{position:static}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.g2 .card h2{font-size:15px}
+.scopebox{display:grid;grid-template-columns:minmax(0,520px) 1fr;gap:20px;align-items:center}
+.scopebox p{color:var(--dim);font-size:14px;margin:0 0 10px}
+#scope circle[data-id]{cursor:pointer}#scope circle[data-id]:hover{stroke:var(--fg);stroke-width:2}
+@media(max-width:980px){.g2,.scopebox{grid-template-columns:1fr}.main{grid-template-columns:1fr}.side{position:static;max-height:none}.strip h1{margin-left:0}.note,.src{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
-<body>
-<div id="banner">Decision support only: no automatic avoidance. A human decides.</div>
-<div class="wrap">
-<header><h1>ConjunctionTriage</h1><p>Helps satellite operators decide which close approaches deserve attention.</p><span class="chip">data: <b id="src">–</b></span> <span class="chip" id="scl"></span></header>
-<div class="steps">
- <div class="step"><div class="ic">🔭</div><b>1. Find close approaches</b>Scan the next 72 hours for satellites passing near each other.</div>
- <div class="step"><div class="ic">🎲</div><b>2. Estimate collision risk</b>Include how uncertain each object's position is, not just the distance.</div>
- <div class="step"><div class="ic">👤</div><b>3. Show the few that need a human</b>The rest stay in the background.</div>
-</div>
-<div class="stats">
- <div class="stat"><div class="n" id="s1">–</div><div class="l">Close approaches checked</div></div>
- <div class="stat"><div class="n" id="s2">–</div><div class="l">Need attention</div></div>
- <div class="stat"><div class="n" id="s3">–</div><div class="l">Highest risk <span class="tip" data-tip="Collision risk is the chance that the two objects actually touch, estimated from their paths and how uncertain those paths are.">?</span></div></div>
+<body><div class="wrap">
+<header><div class="brand">Conjunction<b>Triage</b></div><span class="note">Decision support only. A human decides.</span><div class="sp"></div>
+ <span class="src">Data: <span id="src">–</span></span><button id="bAss">Assumptions</button><button id="bAud">Audit log</button></header>
+
+<div class="strip">
+ <div><div class="n" id="s1">–</div><div class="l">approaches checked</div></div>
+ <div><div class="n" id="s2">–</div><div class="l">need attention</div></div>
+ <div><div class="n hot" id="s3">–</div><div class="l">highest collision risk <span class="tip" tabindex="0" data-tip="Collision risk is the chance the two objects actually touch, estimated from their paths and how uncertain those paths are.">?</span></div></div>
+ <h1>Every dot is a close approach in the next 72 hours. Higher means more dangerous, not just closer.</h1>
 </div>
 
-<h2>Distance vs real risk</h2><p class="sub">The closest pass is not always the most dangerous one. Click any row for details.</p>
-<div class="hero"><div class="col"><h3>Ranked by distance only</h3><div id="h1"></div></div><div class="col ours"><h3 id="h2t">Ranked by collision risk (nominal)</h3><div id="h2"></div></div></div>
+<div class="main">
+ <div>
+  <div class="card"><h2>Next 72 hours</h2><p class="sub">Select a dot to open it. The dashed lines mark where medium and high risk begin.</p>
+   <div id="radar" style="height:420px"></div>
+   <div class="legend"><span><i style="background:var(--red)"></i>High</span><span><i style="background:var(--amber)"></i>Medium</span><span><i style="background:var(--green)"></i>Low</span><span><i style="border:2px solid var(--accent)"></i>Selected</span></div></div>
 
-<h2>Needs attention</h2><p class="sub">The few approaches worth a human's time, highest first.</p>
-<p><label><input type="checkbox" id="byMax"> Robust ranking (worst case over sigma ×0.5–3)</label></p>
-<div class="cards" id="cards"></div>
-<p><button id="showAll">Show all events</button></p>
-<div id="all" hidden><input type="search" id="q" placeholder="Search by object name" style="width:100%"><div style="max-height:380px;overflow:auto;margin-top:8px"><table id="allt"></table></div></div>
+  <div class="card" style="margin-top:18px"><h2>Conjunction scope</h2><p class="sub">A target view of all 72 hours at once. Select a dot to open it.</p>
+   <div class="scopebox"><div id="scope"></div><div>
+    <p><b style="color:var(--fg)">Centre:</b> the two objects touch. Each ring is a miss distance, so dots near the middle are the tightest passes.</p>
+    <p><b style="color:var(--fg)">Angle:</b> when it happens. The top is now, and time runs clockwise through 72 hours.</p>
+    <p><b style="color:var(--fg)">Size:</b> bigger dots carry higher collision risk. Colour shows the risk level.</p>
+    <p>This is a schematic of timing and miss distance, not the real orbit shapes.</p></div></div></div>
 
-<details id="tld"><summary>Timeline of the next 72 hours</summary><div id="tl" style="height:200px"></div></details>
-<footer><button id="bAss">Assumptions</button><button id="bAud">Audit log</button></footer>
-</div>
+  <div class="g2">
+   <div class="card"><h2>Distance vs risk</h2><p class="sub" id="i1"></p><div id="cSc" style="height:300px"></div></div>
+   <div class="card"><h2>Uncertainty vs gap</h2><p class="sub" id="i2"></p><div id="cUn" style="height:300px"></div></div>
+   <div class="card"><h2>Workload by time window</h2><p class="sub" id="i3"></p><div id="cLd" style="height:260px"></div></div>
+   <div class="card"><h2>Age of orbit data</h2><p class="sub" id="i4"></p><div id="cAg" style="height:260px"></div></div>
+  </div>
 
-<div id="drawer"><button id="close">Close</button>
- <h3 style="margin-top:14px">What's happening</h3><div class="box" id="a"></div>
- <h3>Where could they actually be? <span class="tip" data-tip="Each satellite's future position is only known approximately. The clouds show where they might really be.">?</span></h3>
- <div id="plot" style="height:380px"></div><p class="dim">The bigger the cloud around the miss point, the more likely they actually meet.</p>
- <h3>What if our data is off? <span class="tip" data-tip="Uncertainty is how far the real position could be from the predicted one. Older data is less certain.">?</span></h3>
- <div class="ctl"><span>How uncertain are we?</span><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"><span class="dim">More</span></div>
- <div class="box" id="what"></div>
- <h3>Your decision</h3>
- <input type="text" id="note" placeholder="Add a note (optional)" style="width:100%"><input type="text" id="op" placeholder="Your name (optional)" maxlength="60" style="width:100%;margin-top:6px">
- <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
- <p class="dim">Your decision is logged. The computed risk stays visible.</p>
- <details id="adv"><summary>Advanced details</summary>
-  <div class="box" id="advtxt"></div><div id="curve" style="height:260px"></div>
-  <button id="verify">Run verification</button> <button id="verify20" data-n="20000000">Run 20M samples</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
-</div>
+  <div class="card list"><div class="lh"><h2>Ranked events</h2>
+   <input type="search" id="q" placeholder="Search by object name" aria-label="Search by object name">
+   <button class="chip" data-t="">All</button><button class="chip" data-t="RED">High</button><button class="chip" data-t="AMBER">Medium</button><button class="chip" data-t="GREEN">Low</button>
+   <select id="sort" aria-label="Sort"><option value="risk">Sort by risk</option><option value="dist">Sort by distance</option><option value="time">Sort by time</option></select></div>
+   <div class="tbl"><table><thead><tr><th>Risk</th><th>Objects</th><th>In</th><th>Miss</th><th>Chance</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+ </div>
+
+ <aside class="card side" aria-label="Selected event">
+  <div id="dempty" class="dim">Select a dot on the chart or a row in the list to see details.</div>
+  <div id="dbody" hidden>
+   <div id="db"></div><h2 id="dt" style="margin-top:6px;font-size:19px"></h2>
+   <div class="big" id="m1"></div><div class="dim">chance of collision</div>
+   <div class="kv"><div><b id="m2"></b><span>until closest approach</span></div><div><b id="m3"></b><span>predicted miss distance</span></div></div>
+   <div id="a" style="font-size:14.5px"></div>
+   <div class="sec"><h3>Where could they actually be? <span class="tip" tabindex="0" data-tip="Each satellite's future position is only known approximately. The rings show where it might really be.">?</span></h3><div id="plot" style="height:270px"></div></div>
+   <div class="sec"><h3>What if our data is off? <span class="tip" tabindex="0" data-tip="Uncertainty is how far the real position could be from the predicted one. Older data is less certain.">?</span></h3>
+    <div class="ctl"><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span></div><div id="what" style="font-size:14px"></div></div>
+   <div class="sec"><h3>Your decision</h3><input type="text" id="note" placeholder="Add a note (optional)" aria-label="Decision note">
+    <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button class="warn" data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
+    <div class="dim" style="font-size:13px">Your decision is logged. The computed risk stays visible.</div></div>
+   <details id="adv"><summary>Advanced details</summary><div class="box" id="advtxt"></div><div id="curve" style="height:220px"></div>
+    <button id="verify">Run verification</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
+  </div>
+ </aside>
+</div><div style="height:50px"></div></div>
 <div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="audit"></div></div></div>
 <div class="ov" id="ovAss"><div><button class="x">Close</button><div id="assump"></div></div></div>
+
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const LAB={RED:'HIGH',AMBER:'MEDIUM',GREEN:'LOW'},COL={RED:'#ff5c6c',AMBER:'#ffb429',GREEN:'#35d89a'};
+const LAB={RED:'HIGH',AMBER:'MEDIUM',GREEN:'LOW'},CV={RED:'--red',AMBER:'--amber',GREEN:'--green'};
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmtPc=p=>p<1e-12?'negligible':p.toExponential(1);
-const oneIn=p=>p<1e-12?'effectively zero':'about 1 in '+Number((1/p).toPrecision(2)).toLocaleString('en-US');
+const num=p=>Number((1/p).toPrecision(2)).toLocaleString('en-US');
+const oneIn=p=>p<1e-12?'effectively zero':'about 1 in '+num(p);
+const short=p=>p<1e-12?'~0':'1 in '+num(p);
 const nm=e=>`${esc(e.names[0])} × ${esc(e.names[1])}`;
 const hrs=e=>{const h=(Date.parse(e.tca)-Date.now())/36e5;return h<1?'under 1 hour':Math.round(h)+' h'};
-const esc_=e=>e.override&&e.override.status==='escalated',dis_=e=>e.override&&e.override.status==='dismissed';
-const needs=e=>e.pc>=1e-6||esc_(e);
-let LIST=[],sel=null,D=null,timer=null,tlBound=false;
+const isEsc=e=>e.override&&e.override.status==='escalated';
+const needs=e=>e.pc>=1e-6||isEsc(e);
+const SORT={risk:(a,b)=>a.rank_pc-b.rank_pc,dist:(a,b)=>a.rank_dist-b.rank_dist,time:(a,b)=>Date.parse(a.tca)-Date.parse(b.tca)};
+let LIST=[],TIERS=null,tier='',sel=null,D=null,timer=null,bound=false,tok=0;
 
 function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.toFixed(1),m=e.miss_km.toFixed(1),age=Math.round(e.max_age_days);
-  if(e.sigma_miss_km>=e.miss_km)return `Their positions are uncertain by about ±${sg} km (${age}-day-old data), as large as the gap, so the risk is ${e.tier==='GREEN'?'still low':'real'}.`;
-  if(e.mahalanobis>=4)return `Their positions are well known (±${sg} km), so a ${m} km gap is safe.`;
-  return `Their positions are known to about ±${sg} km against a ${m} km gap.`;}
-const badges=e=>(e.source==='CDM'?'<span class="badge" style="color:#7fe0ff;border-color:#2a7a99">CDM</span>':'')+(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.tier!=='GREEN'&&e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
+  if(e.sigma_miss_km>=e.miss_km)return `Positions are uncertain by about ±${sg} km (${age}-day-old data), as large as the gap, so the risk is ${e.tier==='GREEN'?'still low':'real'}.`;
+  if(e.mahalanobis>=4)return `Positions are well known (±${sg} km), so a ${m} km gap is safe.`;
+  return `Positions are known to about ±${sg} km against a ${m} km gap.`;}
+const badges=e=>(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
+const visible=()=>{const q=$('q').value.toLowerCase();return LIST.filter(e=>!tier||e.tier===tier).filter(e=>!q||e.names.join(' ').toLowerCase().includes(q)).sort(SORT[$('sort').value]);};
+const lay=x=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:cv('--fg'),size:12,family:'Manrope,system-ui,sans-serif'}},x);
+const GRID='#1a2540';
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
-  const rb=$('byMax').checked,key=e=>rb?Math.max(e.pc,e.pc_max||0):e.pc;
-  $('h2t').textContent=`Ranked by collision risk (${rb?'worst case':'nominal'})`;
-  const byD=LIST.slice().sort((a,b)=>a.rank_dist-b.rank_dist);
-  $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=oneIn(LIST[0].pc).replace('about ','');
-  $('h1').innerHTML=byD.slice(0,5).map((e,i)=>`<div class="hr" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small></div>`).join('');
-  $('h2').innerHTML=LIST.slice().sort((a,b)=>key(b)-key(a)).slice(0,5).map((e,i)=>{const far=e.rank_dist>5;return `<div class="hr ${far?'hl':''}" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small>${far?`<small class="why">Ranked #${e.rank_dist} by distance, #${e.rank_pc} by risk</small>`:''}</div>`}).join('');
-  const g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(e=>needs(e)||(rb&&e.pc_max>=1e-6)).sort((a,b)=>g(a)-g(b)||key(b)-key(a)).slice(0,10);
-  $('cards').innerHTML=cards.length?cards.map(e=>`<div class="card b-${e.tier}" data-id="${e.id}"><span class="lab t-${e.tier}">${LAB[e.tier]} RISK</span>${badges(e)}
-   <div class="nm">${nm(e)}</div><div>Closest approach in <b>${hrs(e)}</b> · passes <b>${e.miss_km.toFixed(1)} km</b> apart</div>
-   <div>Chance of collision: <b>${oneIn(e.pc)}</b></div><div class="dim">${esc(reason(e))}</div></div>`).join(''):'<p class="dim">Nothing needs attention right now.</p>';
-  document.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>open(r.dataset.id));
-  allList();drawTl();
+  $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=LIST.length?short(Math.max(...LIST.map(e=>e.pc))):'–';
+  if(sel==null&&LIST.length){const top=LIST.slice().sort(SORT.risk)[0];sel=top.id;}
+  render();if(sel!=null)await openSel();
 }
-function allList(){const q=$('q').value.toLowerCase();
-  const rb=$('byMax').checked,f=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q));if(rb)f.sort((a,b)=>Math.max(b.pc,b.pc_max||0)-Math.max(a.pc,a.pc_max||0));$('allt').innerHTML=(f.length>300?`<tr><td colspan=4 class="dim">Showing the top 300 of ${f.length}. Search to narrow down.</td></tr>`:'')+f.slice(0,300).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
-  document.querySelectorAll('#allt tr').forEach(r=>r.onclick=()=>open(r.dataset.id));}
+function render(){
+  document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tier));
+  const v=visible();
+  $('rows').innerHTML=v.length?v.map(e=>`<tr class="row ${String(e.id)===String(sel)?'sel':''}" data-id="${e.id}"><td><span class="pill p-${e.tier}">${LAB[e.tier]}</span></td><td>${nm(e)}${badges(e)}</td><td>${hrs(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td class="t-${e.tier}"><b>${short(e.pc)}</b></td></tr>`).join('')
+   :'<tr><td colspan="5" class="dim">No events match. Clear the search or pick another risk level.</td></tr>';
+  document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>pick(r.dataset.id));
+  drawRadar();drawOverview();
+}
+const B={},CFG={displayModeBar:false,responsive:true},lg=x=>Math.log10(x);
+function bind(id){if(B[id])return;B[id]=1;$(id).on('plotly_click',d=>{const c=d.points[0].customdata;if(c!=null)pick(c);});}
+function drawScope(){const L=LIST.filter(e=>e.miss_km>0),W=520,C=260,now=Date.now();
+  if(!L.length){$('scope').innerHTML='';return;}
+  const m0=lg(Math.min(...L.map(e=>e.miss_km)))-0.1,m1=lg(Math.max(...L.map(e=>e.miss_km)))+0.05,R0=44,R1=222;
+  const rad=m=>R0+(R1-R0)*(lg(m)-m0)/((m1-m0)||1),pt=(h,r)=>{const t=h/72*2*Math.PI;return [C+r*Math.sin(t),C-r*Math.cos(t)];};
+  const ln=cv('--line'),dm=cv('--dim');let s=`<svg viewBox="0 0 ${W} ${W}" role="img" aria-label="Conjunction scope" style="width:100%;display:block">`;
+  for(let i=1;i<=4;i++){const v=Number((10**(m0+(m1-m0)*i/4)).toPrecision(2)),r=rad(v);
+    s+=`<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="${ln}" stroke-dasharray="${i===4?'':'3 4'}"/><text x="${C+4}" y="${C-r-3}" fill="${dm}" font-size="11">${v} km</text>`;}
+  [0,18,36,54].forEach(h=>{const [x,y]=pt(h,R1),[lx,ly]=pt(h,R1+14);
+    s+=`<line x1="${C}" y1="${C}" x2="${x}" y2="${y}" stroke="${ln}"/><text x="${lx}" y="${ly+4}" fill="${dm}" font-size="12" text-anchor="middle">${h?'+'+h+' h':'now'}</text>`;});
+  s+=`<circle cx="${C}" cy="${C}" r="9" fill="none" stroke="${cv('--accent')}" stroke-width="2"/><circle cx="${C}" cy="${C}" r="2.5" fill="${cv('--accent')}"/>`;
+  L.slice().sort((a,b)=>a.pc-b.pc).forEach(e=>{const h=Math.max(0,Math.min(72,(Date.parse(e.tca)-now)/36e5)),[x,y]=pt(h,rad(e.miss_km)),r=4+Math.max(0,Math.min(9,lg(Math.max(e.pc,1e-12))+12))*.8,on=String(e.id)===String(sel);
+    s+=`<circle data-id="${e.id}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${cv(CV[e.tier])}" fill-opacity=".85" stroke="${cv('--bg')}"><title>${nm(e).replace(/&#215;/g,'×')} · ${short(e.pc)} · ${e.miss_km.toFixed(1)} km</title></circle>`;
+    if(on)s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r+6).toFixed(1)}" fill="none" stroke="${cv('--accent')}" stroke-width="2.5" pointer-events="none"/>`;});
+  $('scope').innerHTML=s+'</svg>';
+  document.querySelectorAll('#scope circle[data-id]').forEach(c=>c.onclick=()=>pick(c.dataset.id));}
+function drawOverview(){drawScope();const L=LIST,g=GRID,col=t=>cv(CV[t]),T=['RED','AMBER','GREEN'],ring=(x,y)=>({x:[x],y:[y],mode:'markers',hoverinfo:'skip',marker:{size:20,color:'rgba(0,0,0,0)',line:{color:cv('--accent'),width:2.5}}});
+  const pts=(arr,fx,fy)=>T.map(t=>{const l=arr.filter(e=>e.tier===t);return {x:l.map(fx),y:l.map(fy),customdata:l.map(e=>e.id),text:l.map(e=>e.names.join(' × ')),mode:'markers',marker:{color:col(t),size:8},hovertemplate:'%{text}<extra></extra>'};});
+  const P=L.filter(e=>e.pc>=1e-12&&e.miss_km>0),S=P.find(e=>String(e.id)===String(sel)),a=pts(P,e=>e.miss_km,e=>e.pc);if(S)a.push(ring(S.miss_km,S.pc));
+  Plotly.react('cSc',a,lay({margin:{l:56,r:8,t:4,b:40},showlegend:false,xaxis:{type:'log',title:'miss distance (km)',gridcolor:g},yaxis:{type:'log',title:'collision risk',gridcolor:g}}),CFG);bind('cSc');
+  const far=L.filter(e=>e.rank_dist-e.rank_pc>=10).length;
+  $('i1').textContent=far?`${far} of ${L.length} events rank at least 10 places higher by risk than by distance. A short gap alone doesn't decide it.`:'Distance and risk agree for these events.';
+  const U=L.filter(e=>e.sigma_miss_km>0&&e.miss_km>0),mx=Math.max(1,...U.map(e=>Math.max(e.miss_km,e.sigma_miss_km))),mn=Math.min(1,...U.map(e=>Math.min(e.miss_km,e.sigma_miss_km))),us=U.find(e=>String(e.id)===String(sel)),b=pts(U,e=>e.miss_km,e=>e.sigma_miss_km);
+  b.push({x:[mn,mx],y:[mn,mx],mode:'lines',hoverinfo:'skip',line:{color:cv('--dim'),dash:'dot',width:1}});if(us)b.push(ring(us.miss_km,us.sigma_miss_km));
+  Plotly.react('cUn',b,lay({margin:{l:56,r:8,t:4,b:40},showlegend:false,xaxis:{type:'log',title:'miss distance (km)',gridcolor:g},yaxis:{type:'log',title:'position uncertainty (km)',gridcolor:g}}),CFG);bind('cUn');
+  const ab=U.filter(e=>e.sigma_miss_km>=e.miss_km).length;
+  $('i2').textContent=`${ab} of ${U.length} events sit above the dotted line, where uncertainty is as big as the gap, so a wide pass can still be risky.`;
+  const now=Date.now(),bk=Array.from({length:12},()=>({RED:0,AMBER:0,GREEN:0}));
+  L.forEach(e=>{const i=Math.max(0,Math.min(11,Math.floor((Date.parse(e.tca)-now)/216e5)));bk[i][e.tier]++;});
+  const lb=bk.map((_,i)=>`${i*6}–${i*6+6} h`),tot=bk.map(o=>o.RED+o.AMBER+o.GREEN),bi=tot.indexOf(Math.max(...tot));
+  Plotly.react('cLd',T.map(t=>({type:'bar',x:lb,y:bk.map(o=>o[t]),marker:{color:col(t)},name:LAB[t]})),lay({barmode:'stack',margin:{l:40,r:8,t:4,b:50},showlegend:false,xaxis:{gridcolor:g,tickangle:-40},yaxis:{title:'events',gridcolor:g}}),CFG);
+  $('i3').textContent=L.length?`Busiest window: ${lb[bi]} from now, with ${tot[bi]} close approaches.`:'No events yet.';
+  const A=L.map(e=>e.max_age_days).filter(x=>x!=null).sort((p,q)=>p-q),md=A.length?A[Math.floor(A.length/2)]:null;
+  Plotly.react('cAg',[{type:'histogram',x:A,xbins:{size:1},marker:{color:cv('--accent')}}],lay({margin:{l:40,r:8,t:4,b:40},bargap:.06,xaxis:{title:'days since the orbit data was taken',gridcolor:g},yaxis:{title:'events',gridcolor:g}}),CFG);
+  $('i4').textContent=md!=null?`Typical data is about ${Math.round(md)} days old. Older data means wider uncertainty.`:'No data age reported.';}
+function drawRadar(){const L=LIST.filter(e=>e.pc>=1e-12),shapes=[],ann=[];
+  if(TIERS)[['AMBER','Medium'],['RED','High']].forEach(([k,t])=>{const y=Number(TIERS[k]);if(y>0){shapes.push({type:'line',xref:'paper',x0:0,x1:1,y0:y,y1:y,line:{color:cv(CV[k]),width:1,dash:'dot'}});ann.push({xref:'paper',x:1,y:Math.log10(y),yref:'y',text:t,showarrow:false,xanchor:'right',yanchor:'bottom',font:{color:cv(CV[k]),size:11}});}});
+  const now=new Date().toISOString().slice(0,19).replace('T',' ');
+  shapes.push({type:'line',xref:'x',yref:'paper',x0:now,x1:now,y0:0,y1:1,line:{color:cv('--dim'),width:1}});
+  const tr=['RED','AMBER','GREEN'].map(t=>{const l=L.filter(e=>e.tier===t);return {x:l.map(e=>e.tca.slice(0,19).replace('T',' ')),y:l.map(e=>e.pc),customdata:l.map(e=>e.id),text:l.map(e=>`${e.names.join(' × ')}<br>${short(e.pc)} · ${e.miss_km.toFixed(1)} km`),mode:'markers',marker:{color:cv(CV[t]),size:l.map(e=>9+Math.min(8,Math.max(0,Math.log10(e.pc)+12))),line:{width:0}},hovertemplate:'%{text}<extra></extra>'};});
+  const s=L.find(e=>String(e.id)===String(sel));
+  if(s)tr.push({x:[s.tca.slice(0,19).replace('T',' ')],y:[s.pc],mode:'markers',hoverinfo:'skip',marker:{size:26,color:'rgba(0,0,0,0)',line:{color:cv('--accent'),width:2.5}}});
+  Plotly.react('radar',tr,lay({margin:{l:56,r:10,t:6,b:34},xaxis:{type:'date',gridcolor:GRID},yaxis:{type:'log',title:'collision risk',gridcolor:GRID},showlegend:false,shapes,annotations:ann,hovermode:'closest'}),{displayModeBar:false,responsive:true});
+  if(!bound){bound=true;$('radar').on('plotly_click',d=>{const p=d.points[0];if(p.customdata!=null)pick(p.customdata);});}}
 
-function drawTl(){if(!$('tld').open)return;const L=LIST.filter(e=>e.pc>=1e-12);
-  const tr=['RED','AMBER','GREEN'].map(t=>{const l=L.filter(e=>e.tier===t);return {x:l.map(e=>e.tca.slice(0,19).replace('T',' ')),y:l.map(e=>e.pc),customdata:l.map(e=>e.id),text:l.map(e=>e.names.join(' × ')),mode:'markers',marker:{color:COL[t],size:8},hovertemplate:'%{text}<extra></extra>'};});
-  Plotly.react('tl',tr,{paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:50,r:8,t:4,b:28},xaxis:{type:'date',gridcolor:'#1d2740'},yaxis:{type:'log',title:'risk',gridcolor:'#1d2740'},showlegend:false},{displayModeBar:false,responsive:true});
-  if(!tlBound){tlBound=true;$('tl').on('plotly_click',d=>{const id=d.points[0].customdata;if(id)open(id);});}}
-
-async function open(id){sel=id;$('scale').value=1;$('drawer').classList.add('show');$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';await show();}
-async function show(){
-  const s=+$('scale').value,d=D=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();
-  const o=d.override?`<span class="badge ovr">${esc(d.override.status)}</span> ${esc(d.override.note||'')}`:'';
-  $('a').innerHTML=`<b class="t-${d.tier_scaled}">${LAB[d.tier_scaled]} RISK</b> ${d.demo?'<span class="badge demo">DEMO</span>':''} ${o}<div style="font-size:19px;font-weight:600;margin:4px 0">${nm(d)}</div>
-   They pass <b>${d.miss_km.toFixed(1)} km</b> apart in <b>${hrs(d)}</b>. ${esc(reason(d))} Ranked #${d.rank_pc} by risk, #${d.rank_dist} by distance.
-   <div style="margin-top:8px"><b>Suggested action:</b> ${esc(d.action)}</div>`;
+async function pick(id){sel=id;$('scale').value=1;$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';render();await openSel();}
+async function openSel(){$('dempty').hidden=true;$('dbody').hidden=false;await show();}
+async function show(){const my=++tok,s=+$('scale').value;
+  const d=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();if(my!==tok)return;D=d;
+  $('db').innerHTML=`<span class="pill p-${d.tier_scaled}">${LAB[d.tier_scaled]} RISK</span>${d.demo?'<span class="badge demo">DEMO</span>':''}${d.override?`<span class="badge ovr">${esc(d.override.status)}</span> <span class="dim">${esc(d.override.note||'')}</span>`:''}`;
+  $('dt').innerHTML=nm(d);$('m1').textContent=short(d.pc_scaled);$('m1').className='big t-'+d.tier_scaled;
+  $('m2').textContent=hrs(d);$('m3').textContent=d.miss_km.toFixed(1)+' km';
+  $('a').innerHTML=`${esc(reason(d))} Ranked #${d.rank_pc} by risk, #${d.rank_dist} by distance.<div style="margin-top:8px"><b>Suggested action:</b> ${esc(d.action)}</div>`;
   const past=d.sweep.pc_max>0&&d.sigma_scale>d.sweep.peak_scale&&d.pc_scaled<d.sweep.pc_max;
-  $('what').innerHTML=`Chance of collision at this setting: <b>${oneIn(d.pc_scaled)}</b> (${LAB[d.tier_scaled]})`+(past?`<br><span style="color:var(--amber)">At this setting the risk only looks lower because we are less sure where the objects are. It is not proof of safety.</span>`:'');
-  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · Pc max (σ ×0.5–3): ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
-  plot(d);if($('adv').open)curve(d);
-}
-function plot(d){const cols=['#5aaeff','#8a9cff','#b894ff'],nms=['likely','possible','unlikely'],tr=[];
+  $('what').innerHTML=`At this setting: <b>${oneIn(d.pc_scaled)}</b> (${LAB[d.tier_scaled]})`+(past?`<div class="box" style="color:var(--amber)">The risk only looks lower here because we are less sure where the objects are. It is not proof of safety.</div>`:'');
+  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · worst case over σ ×0.5–3: ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
+  plot(d);if($('adv').open)curve(d);}
+function plot(d){const cols=[cv('--accent'),'#8a9cff','#b894ff'],nms=['likely','possible','unlikely'],tr=[];
   [1,2,3].forEach((k,i)=>tr.push({x:d.ellipses[k].x,y:d.ellipses[k].y,mode:'lines',name:nms[i],line:{color:cols[i],width:2}}));
   const t=Array.from({length:60},(_,i)=>i/59*2*Math.PI),r=d.hbr_km;
-  tr.push({x:t.map(a=>r*Math.cos(a)),y:t.map(a=>r*Math.sin(a)),mode:'lines',fill:'toself',name:'objects touch inside red dot',line:{color:'#ff5c6c'},fillcolor:'rgba(255,92,108,.6)'});
-  tr.push({x:[0,d.miss_km],y:[0,0],mode:'lines+markers',name:'predicted miss',line:{color:'#ffb429',width:2},marker:{size:[8,10],symbol:['circle','x']}});
-  Plotly.react('plot',tr,{paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:50,r:10,t:10,b:45},
-   xaxis:{title:'distance from predicted path (km)',gridcolor:'#1d2740',zerolinecolor:'#334'},yaxis:{title:'sideways (km)',scaleanchor:'x',gridcolor:'#1d2740',zerolinecolor:'#334'},legend:{orientation:'h',y:-0.25}},{displayModeBar:false,responsive:true});}
+  tr.push({x:t.map(a=>r*Math.cos(a)),y:t.map(a=>r*Math.sin(a)),mode:'lines',fill:'toself',name:'objects touch inside red dot',line:{color:cv('--red')},fillcolor:'rgba(255,93,108,.6)'});
+  tr.push({x:[0,d.miss_km],y:[0,0],mode:'lines+markers',name:'predicted miss',line:{color:cv('--amber'),width:2},marker:{size:[8,10],symbol:['circle','x']}});
+  Plotly.react('plot',tr,lay({margin:{l:46,r:6,t:6,b:40},xaxis:{title:'distance from predicted path (km)',gridcolor:GRID,zerolinecolor:GRID},yaxis:{title:'sideways (km)',scaleanchor:'x',gridcolor:GRID,zerolinecolor:GRID},legend:{orientation:'h',y:-0.32,font:{size:11}}}),{displayModeBar:false,responsive:true});}
 function curve(d){const w=d.sweep;
-  Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:'#5aaeff'}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:'#ffb429',size:12}}],
-   {paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:60,r:10,t:8,b:40},xaxis:{title:'sigma scale',gridcolor:'#1d2740'},yaxis:{type:'log',title:'Pc',gridcolor:'#1d2740'},legend:{orientation:'h',y:-0.35}},{displayModeBar:false,responsive:true});}
-async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;
-  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.operator||'')}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet.';}
-async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;$('scl').textContent=`${a.scale.objects} objects, ${a.scale.pairs_after_prefilter.toLocaleString('en-US')} pairs after prefilter, ${a.scale.startup_s} s startup`;
-  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius: ${esc(a.hard_body_radius)}.</p>
-  <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Hard-body radius</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${v.hbr_km*1000} m</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
-  <p><b>Pc max (σ ×0.5–3)</b> is the highest collision chance found when every uncertainty is scaled from ×0.5 to ×3. It drives the robust, worst-case view.</p><p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
+  Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:cv('--accent')}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:cv('--amber'),size:12}}],
+   lay({margin:{l:56,r:8,t:6,b:38},xaxis:{title:'sigma scale',gridcolor:GRID},yaxis:{type:'log',title:'Pc',gridcolor:GRID},legend:{orientation:'h',y:-0.4}}),{displayModeBar:false,responsive:true});}
 
-$('close').onclick=()=>$('drawer').classList.remove('show');
-$('showAll').onclick=()=>{$('all').hidden=!$('all').hidden;$('showAll').textContent=$('all').hidden?'Show all events':'Hide all events';};
-$('q').oninput=allList;$('byMax').onchange=loadList;$('tld').ontoggle=drawTl;$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
+async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;
+  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet. Decisions you make on an event appear here.';}
+async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;TIERS=a.pc_tiers;
+  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius ${a.hard_body_radius_km*1000} m.</p>
+  <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
+  <p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
+
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{tier=b.dataset.t;render();});
+$('q').oninput=render;$('sort').onchange=render;
+$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
 $('scale').oninput=()=>{clearTimeout(timer);timer=setTimeout(show,100);};
-document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(!sel)return;
-  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,operator:$('op').value,sigma_scale:+$('scale').value})});
-  $('note').value='';await loadList();await show();});
-$('verify').dataset.n=2000000;
-[$('verify'),$('verify20')].forEach(b=>b.onclick=async()=>{if(!sel)return;$('vres').textContent='running…';
-  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}&samples=${b.dataset.n}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
+document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(sel==null)return;
+  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,sigma_scale:+$('scale').value})});
+  $('note').value='';await loadList();});
+$('verify').onclick=async()=>{if(sel==null)return;$('vres').textContent='Running…';
+  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
   if(v.mc_pc===null){$('vres').innerHTML=`${head}<br>${esc(v.note)}`;return;}
-  const rm=(v.radius_km*1000).toFixed(0),tol=3*Math.sqrt(v.hits)/v.samples;
-  $('vres').innerHTML=`${head}<br>`+(v.inflated?`${esc(v.note)}<br>`:`Check done at the real ${rm} m radius.<br>`)
-   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)} ± ${tol.toExponential(1)}</b> (3σ, from ${v.hits} hits). ${v.hits<100?'Too few hits for a tight check.':'Both methods agree: <b>'+(Math.abs(v.mc_pc-v.foster_pc)<=tol?'yes':'no')+'</b>.'}<br>Second method (Chan series, approximate for non-circular uncertainty): <b>${v.chan_pc.toExponential(1)}</b>.`;});
+  const rm=(v.radius_km*1000).toFixed(0);
+  $('vres').innerHTML=`${head}<br>`+(v.inflated?`Check done at inflated radius ${rm} m to get enough samples; headline uses ${(D.hbr_km*1000).toFixed(0)} m.<br>`:`Check done at the real ${rm} m radius.<br>`)
+   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)}</b> (${v.hits} hits, error ${(v.rel_error*100).toFixed(1)}%). Both methods agree: <b>${v.rel_error<0.1?'yes':'no'}</b>.`;};
 $('bAss').onclick=()=>$('ovAss').classList.add('show');$('bAud').onclick=()=>{allAudit();$('ovAud').classList.add('show');};
 document.querySelectorAll('.ov .x').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('show'));
-assump();loadList();
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ov').forEach(o=>o.classList.remove('show'));});
+assump().then(loadList);
 </script></body></html>
