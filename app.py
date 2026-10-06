@@ -294,6 +294,7 @@ def analyze_add(aid: str):
     refresh(e)
     EVENTS[aid] = e
     rank_all()
+    PROOF.clear()
     return summary(e)
 
 
@@ -367,6 +368,7 @@ def import_cdm(body: CDM):
     e["cdm"] = cur
     refresh(e)
     rank_all()
+    PROOF.clear()
     return summary(e)
 
 
@@ -402,6 +404,7 @@ def ingest_cdm(body: CdmIngest):
     refresh(e)
     EVENTS[e["id"]] = e
     rank_all()
+    PROOF.clear()
     return summary(e)
 
 
@@ -460,7 +463,7 @@ def audit_verify():
     prev = GENESIS
     for r in rows:
         if r[9] != prev or r[10] != audit_hash(prev, r[1:9]):
-            return {"ok": False, "rows": len(rows), "first_broken_row": r[0]}
+            return {"ok": False, "rows": len(rows), "first_broken_row": r[0], "head": rows[-1][10] or GENESIS}
         prev = r[10]
     return {"ok": True, "rows": len(rows), "head": prev}
 
