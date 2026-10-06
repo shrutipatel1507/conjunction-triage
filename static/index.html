@@ -3,157 +3,174 @@
 <title>ConjunctionTriage</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
-:root{--bg:#0b0f17;--panel:#121826;--line:#243049;--fg:#d8e1f0;--dim:#8091ad;--red:#ff4d5e;--amber:#ffb020;--green:#2fd48a;--accent:#4da3ff}
+:root{--bg:#0d121c;--panel:#151c2b;--line:#27324a;--fg:#e8eef9;--dim:#9aaac5;--red:#ff5c6c;--amber:#ffb429;--green:#35d89a;--accent:#5aaeff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,Segoe UI,sans-serif;height:100vh;display:flex;flex-direction:column}
-#banner{background:#3a1218;color:#ffb3bb;text-align:center;padding:6px;font-weight:600;letter-spacing:.03em;border-bottom:1px solid #6b2230}
-details{background:var(--panel);border-bottom:1px solid var(--line);padding:6px 14px}
-summary{cursor:pointer;color:var(--accent)}
-#assump{font:12px ui-monospace,Consolas,monospace;color:var(--dim);white-space:pre-wrap;margin:6px 0 2px;max-height:260px;overflow:auto}
-main{flex:1;display:grid;grid-template-columns:minmax(560px,48%) 1fr;min-height:0}
-#left{overflow:auto;border-right:1px solid var(--line)}
-#right{overflow:auto;padding:10px 18px 14px}
-table{width:100%;border-collapse:collapse}
-th{position:sticky;top:0;background:var(--panel);text-align:left;color:var(--dim);font-weight:500;font-size:12px;padding:7px 8px;border-bottom:1px solid var(--line)}
-td{padding:6px 8px;border-bottom:1px solid #1a2236;white-space:nowrap}
-td.wrap{white-space:normal;min-width:90px}
-tr.row{cursor:pointer}tr.row:hover{background:#17203a}tr.sel{background:#1d2a4a!important}
-.tier{display:inline-block;width:10px;height:10px;border-radius:50%}
-.RED{background:var(--red)}.AMBER{background:var(--amber)}.GREEN{background:var(--green)}
-.names{white-space:normal;max-width:220px}
-.badge{font-size:11px;padding:1px 6px;border-radius:8px;border:1px solid var(--line);margin-left:4px}
-.demo{color:#c9a7ff;border-color:#6d4aa8}.ovr{color:var(--accent);border-color:#2a5d99}.flag{color:var(--amber)}
-.mono{font-family:ui-monospace,Consolas,monospace}
-h2{margin:0 0 4px;font-size:17px}
-#legend{padding:6px 10px;color:var(--dim);font-size:12px;border-bottom:1px solid var(--line)}
-#why{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:10px 0}
-.kv{display:flex;gap:22px;flex-wrap:wrap;margin:8px 0;color:var(--dim)}.kv b{color:var(--fg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,Segoe UI,sans-serif;overflow-x:hidden}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding:22px 0 8px}header h1{margin:0;font-size:30px}header p{margin:4px 0 0;color:var(--dim)}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:1px 12px;font-size:14px;color:var(--dim);margin-top:8px}
+#banner{background:#3a1c14;color:#ffd2b8;text-align:center;padding:7px;font-weight:600;border-bottom:1px solid #6b3a22}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.step .ic{font-size:26px}.step b{display:block}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}.stat .n{font-size:34px;font-weight:700}.stat .l{color:var(--dim)}
+h2{font-size:22px;margin:34px 0 6px}.sub{color:var(--dim);margin:0 0 12px}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.col h3{margin:0 0 8px;font-size:17px}
+.col.ours{border-color:var(--accent)}
+.hr{padding:8px 10px;border-radius:7px;cursor:pointer;border:1px solid transparent}.hr:hover{background:#1c2640}
+.hr.hl{border-color:var(--amber);background:#2a2412}.hr small{display:block;color:var(--dim)}.hr .why{color:var(--amber)}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer}
+.card:hover{background:#1a2338}.b-RED{border-left-color:var(--red)}.b-AMBER{border-left-color:var(--amber)}.b-GREEN{border-left-color:var(--green)}
+.lab{font-weight:700;font-size:14px;letter-spacing:.05em}.t-RED{color:var(--red)}.t-AMBER{color:var(--amber)}.t-GREEN{color:var(--green)}
+.card .nm{font-size:18px;font-weight:600}.card div{margin-top:2px}.dim{color:var(--dim)}
+.badge{font-size:12px;padding:1px 8px;border-radius:9px;border:1px solid var(--line);margin-left:6px;font-weight:500;letter-spacing:0}
+.demo{color:#c9a7ff;border-color:#6d4aa8}.ovr{color:var(--accent);border-color:#2a5d99}.risky{color:var(--amber);border-color:#8a6a1c}
+button,.btn{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px 16px;cursor:pointer;font-size:16px;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--accent)}button.go{background:#173456;border-color:var(--accent)}
+input[type=text],input[type=search]{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:16px}
+table{width:100%;border-collapse:collapse}td{padding:7px 8px;border-bottom:1px solid #1d2740}tr.row{cursor:pointer}tr.row:hover{background:#1a2338}
+footer{margin:36px 0 50px;display:flex;gap:10px;flex-wrap:wrap}
+details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
+.tip{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:50%;background:#26324d;color:var(--dim);font-size:12px;cursor:help;position:relative;margin-left:4px;font-weight:400}
+.tip:hover::after{content:attr(data-tip);position:absolute;left:22px;top:-4px;width:250px;background:#0a0e16;border:1px solid var(--line);padding:8px 10px;border-radius:6px;color:var(--fg);font-size:14px;line-height:1.4;z-index:30;text-align:left}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,100vw);background:var(--bg);border-left:1px solid var(--accent);box-shadow:-10px 0 40px rgba(0,0,0,.6);overflow-y:auto;overflow-x:hidden;padding:18px 24px 40px;z-index:20;transform:translateX(105%);transition:transform .2s}
+#drawer.show{transform:none}#drawer h3{margin:26px 0 6px;font-size:19px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:8px 0}
 .ctl{display:flex;align-items:center;gap:12px;margin:8px 0}.ctl input[type=range]{flex:1}
-button,.btn{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 12px;cursor:pointer;text-decoration:none;font-size:13px}
-button:hover,.btn:hover{border-color:var(--accent)}
-input[type=text]{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 8px;width:260px}
-#empty{color:var(--dim);margin:14px 0;text-align:center}
-#audit{font-size:12px;max-height:200px;overflow:auto;margin-top:6px}#audit td{padding:3px 6px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:40}
+.ov.show{display:flex}.ov>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 22px;width:min(900px,92vw);max-height:84vh;overflow:auto}
+.ov th{text-align:left;color:var(--dim);font-weight:500;padding:4px 8px}
+@media(max-width:900px){.hero,.cards,.steps,.stats{grid-template-columns:1fr}}
 </style></head>
 <body>
-<div id="banner">Decision support only: no automatic avoidance.</div>
-<details><summary>Assumptions</summary><div id="assump">loading…</div></details>
-<main>
- <div id="left">
-  <div id="legend"><span class="tier RED"></span> <span class="tier AMBER"></span> <span class="tier GREEN"></span> first dot: Pc tier (RED &ge; 1e-4, AMBER &ge; 1e-6). Loss column: expected loss = Pc &times; object value (see Assumptions), same colours. &#9873; = distance rank and Pc rank differ a lot.</div>
-  <details><summary id="asum">Audit log</summary><a class="btn" href="/audit.csv" download>Download CSV</a><div id="audit"></div></details>
-  <div style="padding:6px 8px;color:var(--dim)"><label><input type="checkbox" id="byMax"> Rank by Pc max</label> &middot; escalated pinned to top, dismissed moved to bottom</div>
-  <table><thead><tr><th></th><th>Objects</th><th>TCA (UTC)</th><th>Miss km</th><th>Pc</th><th title="highest Pc over sigma x0.5 to x3">Pc max</th><th title="Pc x object value">Loss</th><th title="rank by distance, rank by Pc">Rank dist&rarr;Pc</th></tr></thead><tbody id="rows"></tbody></table>
- </div>
- <div id="right">
-  <div id="tl" style="height:150px"></div>
-  <div id="empty">Select an event from the ranked list or the timeline.</div><div id="detail" hidden>
-  <h2 id="title"></h2><div id="sub"></div>
-  <div id="plot" style="height:420px"></div>
-  <div id="curve" style="height:220px"></div>
-  <div class="kv" id="kv"></div>
-  <div id="why"></div>
-  <div class="ctl"><button id="verify">Verify (Monte Carlo)</button><span id="vres" style="color:var(--dim)"></span></div>
-  <div class="ctl"><span>Sigma scale</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"><b id="sv" class="mono">&times;1.0</b></div>
-  <div class="ctl"><input id="note" type="text" placeholder="Operator note"><button data-s="reviewed">Reviewed</button><button data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
-  <div id="ovr" style="color:var(--dim)"></div>
- </div></div>
-</main>
+<div id="banner">Decision support only: a human decides.</div>
+<div class="wrap">
+<header><h1>ConjunctionTriage</h1><p>Helps satellite operators decide which close approaches deserve attention.</p><span class="chip">data: <b id="src">–</b></span></header>
+<div class="steps">
+ <div class="step"><div class="ic">🔭</div><b>1. Find close approaches</b>Scan the next 72 hours for satellites passing near each other.</div>
+ <div class="step"><div class="ic">🎲</div><b>2. Estimate collision risk</b>Include how uncertain each object's position is, not just the distance.</div>
+ <div class="step"><div class="ic">👤</div><b>3. Show the few that need a human</b>The rest stay in the background.</div>
+</div>
+<div class="stats">
+ <div class="stat"><div class="n" id="s1">–</div><div class="l">Close approaches checked</div></div>
+ <div class="stat"><div class="n" id="s2">–</div><div class="l">Need attention</div></div>
+ <div class="stat"><div class="n" id="s3">–</div><div class="l">Highest risk <span class="tip" data-tip="Collision risk is the chance that the two objects actually touch, estimated from their paths and how uncertain those paths are.">?</span></div></div>
+</div>
+
+<h2>Distance vs real risk</h2><p class="sub">The closest pass is not always the most dangerous one. Click any row for details.</p>
+<div class="hero"><div class="col"><h3>Ranked by distance only</h3><div id="h1"></div></div><div class="col ours"><h3>Ranked by collision risk (ours)</h3><div id="h2"></div></div></div>
+
+<h2>Needs attention</h2><p class="sub">The few approaches worth a human's time, highest first.</p>
+<div class="cards" id="cards"></div>
+<p><button id="showAll">Show all events</button></p>
+<div id="all" hidden><input type="search" id="q" placeholder="Search by object name" style="width:100%"><div style="max-height:380px;overflow:auto;margin-top:8px"><table id="allt"></table></div></div>
+
+<details id="tld"><summary>Timeline of the next 72 hours</summary><div id="tl" style="height:200px"></div></details>
+<footer><button id="bAss">Assumptions</button><button id="bAud">Audit log</button></footer>
+</div>
+
+<div id="drawer"><button id="close">Close</button>
+ <h3 style="margin-top:14px">What's happening</h3><div class="box" id="a"></div>
+ <h3>Where could they actually be? <span class="tip" data-tip="Each satellite's future position is only known approximately. The clouds show where they might really be.">?</span></h3>
+ <div id="plot" style="height:380px"></div><p class="dim">The bigger the cloud around the miss point, the more likely they actually meet.</p>
+ <h3>What if our data is off? <span class="tip" data-tip="Uncertainty is how far the real position could be from the predicted one. Older data is less certain.">?</span></h3>
+ <div class="ctl"><span>How uncertain are we?</span><span class="dim">Less</span><input id="scale" type="range" min="0.5" max="3" step="0.1" value="1"><span class="dim">More</span></div>
+ <div class="box" id="what"></div>
+ <h3>Your decision</h3>
+ <input type="text" id="note" placeholder="Add a note (optional)" style="width:100%">
+ <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
+ <p class="dim">Your decision is logged. The computed risk stays visible.</p>
+ <details id="adv"><summary>Advanced details</summary>
+  <div class="box" id="advtxt"></div><div id="curve" style="height:260px"></div>
+  <button id="verify">Run verification</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
+</div>
+<div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="audit"></div></div></div>
+<div class="ov" id="ovAss"><div><button class="x">Close</button><div id="assump"></div></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const fmtPc=p=>p<1e-12?'<1e-12 (negligible)':p.toExponential(1);
-const fmtL=p=>p<1e-12?'~0':p.toExponential(1);
-const COL={RED:'#ff4d5e',AMBER:'#ffb020',GREEN:'#2fd48a'};
-let sel=null,timer=null,LIST=[],tcaMs=null,tlBound=false;
+const LAB={RED:'HIGH',AMBER:'MEDIUM',GREEN:'LOW'},COL={RED:'#ff5c6c',AMBER:'#ffb429',GREEN:'#35d89a'};
+const fmtPc=p=>p<1e-12?'negligible':p.toExponential(1);
+const oneIn=p=>p<1e-12?'effectively zero':'about 1 in '+Number((1/p).toPrecision(2)).toLocaleString('en-US');
+const nm=e=>`${esc(e.names[0])} × ${esc(e.names[1])}`;
+const hrs=e=>{const h=(Date.parse(e.tca)-Date.now())/36e5;return h<1?'under 1 hour':Math.round(h)+' h'};
+const esc_=e=>e.override&&e.override.status==='escalated',dis_=e=>e.override&&e.override.status==='dismissed';
+const needs=e=>e.pc>=1e-6||esc_(e);
+let LIST=[],sel=null,D=null,timer=null,tlBound=false;
+
+function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.toFixed(1),m=e.miss_km.toFixed(1),age=Math.round(e.max_age_days);
+  if(e.sigma_miss_km>=e.miss_km)return `Their positions are uncertain by about ±${sg} km (${age}-day-old data), as large as the gap, so the risk is ${e.tier==='GREEN'?'still low':'real'}.`;
+  if(e.mahalanobis>=4)return `Their positions are well known (±${sg} km), so a ${m} km gap is safe.`;
+  return `Their positions are known to about ±${sg} km against a ${m} km gap.`;}
+const badges=e=>(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
-  let ev=LIST.slice();
-  if($('byMax').checked)ev.sort((a,b)=>b.pc_max-a.pc_max);
-  const g=e=>e.override&&e.override.status==='escalated'?0:e.override&&e.override.status==='dismissed'?2:1;
-  ev.sort((a,b)=>g(a)-g(b));
-  $('rows').innerHTML=ev.map(e=>`<tr class="row ${e.id===sel?'sel':''}" data-id="${e.id}">
-    <td><span class="tier ${e.tier}"></span></td>
-    <td class="names">${esc(e.names[0])} × ${esc(e.names[1])}${e.demo?'<span class="badge demo">DEMO</span>':''}${e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:''}</td>
-    <td class="mono">${e.tca.slice(5,16).replace('T',' ')}</td><td class="mono">${e.miss_km.toFixed(2)}</td>
-    <td class="mono wrap">${fmtPc(e.pc)}</td><td class="mono wrap">${fmtPc(e.pc_max)}</td>
-    <td class="mono"><span class="tier ${e.loss_tier}"></span> ${fmtL(e.loss)}</td>
-    <td class="mono ${e.rank_flag?'flag':''}">${e.rank_dist} → ${e.rank_pc}${e.rank_flag?' ⚑':''}</td></tr>`).join('');
-  document.querySelectorAll('tr.row').forEach(r=>r.onclick=()=>select(r.dataset.id));
-  drawTl();
+  const byD=LIST.slice().sort((a,b)=>a.rank_dist-b.rank_dist);
+  $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=oneIn(LIST[0].pc).replace('about ','');
+  $('h1').innerHTML=byD.slice(0,5).map((e,i)=>`<div class="hr" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small></div>`).join('');
+  $('h2').innerHTML=LIST.slice(0,5).map((e,i)=>{const far=e.rank_dist>5;return `<div class="hr ${far?'hl':''}" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small>${far?`<small class="why">Ranked #${e.rank_dist} by distance, #${e.rank_pc} by risk</small>`:''}</div>`}).join('');
+  const g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(needs).sort((a,b)=>g(a)-g(b)).slice(0,10);
+  $('cards').innerHTML=cards.length?cards.map(e=>`<div class="card b-${e.tier}" data-id="${e.id}"><span class="lab t-${e.tier}">${LAB[e.tier]} RISK</span>${badges(e)}
+   <div class="nm">${nm(e)}</div><div>Closest approach in <b>${hrs(e)}</b> · passes <b>${e.miss_km.toFixed(1)} km</b> apart</div>
+   <div>Chance of collision: <b>${oneIn(e.pc)}</b></div><div class="dim">${esc(reason(e))}</div></div>`).join(''):'<p class="dim">Nothing needs attention right now.</p>';
+  document.querySelectorAll('[data-id]').forEach(r=>r.onclick=()=>open(r.dataset.id));
+  allList();drawTl();
 }
+function allList(){const q=$('q').value.toLowerCase();
+  $('allt').innerHTML=LIST.filter(e=>!q||(e.names.join(' ')).toLowerCase().includes(q)).map(e=>`<tr class="row" data-id="${e.id}"><td class="t-${e.tier}">${LAB[e.tier]}</td><td>${nm(e)}${badges(e)}</td><td>${e.miss_km.toFixed(1)} km</td><td>${oneIn(e.pc)}</td></tr>`).join('');
+  document.querySelectorAll('#allt tr').forEach(r=>r.onclick=()=>open(r.dataset.id));}
 
-function drawTl(){
-  const tr=['RED','AMBER','GREEN'].map(t=>{const l=LIST.filter(e=>e.tier===t);
-    return {x:l.map(e=>e.tca.slice(0,19).replace('T',' ')),y:l.map(e=>Math.max(e.pc,1e-30)),customdata:l.map(e=>e.id),text:l.map(e=>e.names.join(' × ')),
-      mode:'markers',name:t,marker:{color:COL[t],size:7},hovertemplate:'%{text}<br>Pc %{y:.1e}<extra></extra>'};});
-  const s=LIST.find(e=>e.id===sel);
-  if(s)tr.push({x:[s.tca.slice(0,19).replace('T',' ')],y:[Math.max(s.pc,1e-30)],mode:'markers',name:'selected',hoverinfo:'skip',marker:{size:16,color:'rgba(0,0,0,0)',line:{color:'#fff',width:2}}});
-  Plotly.react('tl',tr,{paper_bgcolor:'#0b0f17',plot_bgcolor:'#0b0f17',font:{color:'#d8e1f0',size:11},margin:{l:50,r:8,t:4,b:28},
-    xaxis:{type:'date',gridcolor:'#1a2236'},yaxis:{type:'log',title:'Pc',gridcolor:'#1a2236'},showlegend:false},{displayModeBar:false,responsive:true});
-  if(!tlBound){tlBound=true;$('tl').on('plotly_click',d=>{const id=d.points[0].customdata;if(id)select(id);});}
-}
+function drawTl(){if(!$('tld').open)return;const L=LIST.filter(e=>e.pc>=1e-12);
+  const tr=['RED','AMBER','GREEN'].map(t=>{const l=L.filter(e=>e.tier===t);return {x:l.map(e=>e.tca.slice(0,19).replace('T',' ')),y:l.map(e=>e.pc),customdata:l.map(e=>e.id),text:l.map(e=>e.names.join(' × ')),mode:'markers',marker:{color:COL[t],size:8},hovertemplate:'%{text}<extra></extra>'};});
+  Plotly.react('tl',tr,{paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:50,r:8,t:4,b:28},xaxis:{type:'date',gridcolor:'#1d2740'},yaxis:{type:'log',title:'risk',gridcolor:'#1d2740'},showlegend:false},{displayModeBar:false,responsive:true});
+  if(!tlBound){tlBound=true;$('tl').on('plotly_click',d=>{const id=d.points[0].customdata;if(id)open(id);});}}
 
-async function loadAudit(){
-  const a=await (await fetch('/audit')).json();
-  $('asum').textContent=`Audit log (${a.length})`;
-  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td class="mono">Pc ${fmtPc(r.pc_at_decision)} ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No overrides yet.';
-}
-
-async function select(id){sel=id;$('scale').value=1;document.querySelectorAll('tr.row').forEach(r=>r.classList.toggle('sel',r.dataset.id===id));await show();drawTl();}
-
-function countdown(){
-  if(tcaMs===null||!$('cd'))return;
-  const s=Math.floor((tcaMs-Date.now())/1000);
-  $('cd').textContent=s<0?'TCA passed':`T-${Math.floor(s/3600)}h ${String(Math.floor(s%3600/60)).padStart(2,'0')}m ${String(s%60).padStart(2,'0')}s`;
-}
-
+async function open(id){sel=id;$('scale').value=1;$('drawer').classList.add('show');$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';await show();}
 async function show(){
-  $('vres').textContent='';
-  const s=+$('scale').value;$('sv').textContent='×'+s.toFixed(1);
-  const d=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();
-  $('empty').hidden=true;$('detail').hidden=false;
-  $('title').innerHTML=`<span class="tier ${d.tier_scaled}"></span> ${esc(d.names[0])} × ${esc(d.names[1])}`+(d.demo?` <span class="badge demo">DEMO</span>`:'');
-  $('sub').innerHTML=d.demo?`<span style="color:#c9a7ff">${esc(d.demo)}</span>`:'';
-  tcaMs=Date.parse(d.tca);
-  $('kv').innerHTML=`<span>Pc (×${s.toFixed(1)}) <b class="mono">${fmtPc(d.pc_scaled)}</b> ${d.tier_scaled}</span><span>Computed Pc (×1) <b class="mono">${fmtPc(d.pc)}</b></span><span>Loss tier <b><span class="tier ${d.loss_tier_scaled}"></span> ${d.loss_tier_scaled}</b></span><span>Rank dist→Pc <b>${d.rank_dist} → ${d.rank_pc}</b>${d.rank_flag?' <span class="flag">⚑ large rank difference</span>':''}</span><span>Rel. speed <b>${d.rel_speed_kms.toFixed(1)} km/s</b></span><span>TCA <b id="cd" class="mono"></b></span><span>Covariance <b>${esc(d.cov_source.join(' / '))}</b></span>`;
-  countdown();
-  $('why').innerHTML=`<b>Why flagged.</b> ${esc(d.why)}`+(d.tasking?`<br><b>Tasking.</b> ${esc(d.tasking)}`:'')+`<br><b>Advice (decision support only).</b> ${esc(d.action)}`;
-  $('ovr').innerHTML=d.override?`Override: <b>${esc(d.override.status)}</b> — ${esc(d.override.note||'no note')} (${d.override.at.slice(0,16).replace('T',' ')}Z). Computed Pc unchanged.`:'No operator override.';
-  plot(d);curve(d);
+  const s=+$('scale').value,d=D=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();
+  const o=d.override?`<span class="badge ovr">${esc(d.override.status)}</span> ${esc(d.override.note||'')}`:'';
+  $('a').innerHTML=`<b class="t-${d.tier_scaled}">${LAB[d.tier_scaled]} RISK</b> ${d.demo?'<span class="badge demo">DEMO</span>':''} ${o}<div style="font-size:19px;font-weight:600;margin:4px 0">${nm(d)}</div>
+   They pass <b>${d.miss_km.toFixed(1)} km</b> apart in <b>${hrs(d)}</b>. ${esc(reason(d))} Ranked #${d.rank_pc} by risk, #${d.rank_dist} by distance.
+   <div style="margin-top:8px"><b>Suggested action:</b> ${esc(d.action)}</div>`;
+  const past=d.sweep.pc_max>0&&d.sigma_scale>d.sweep.peak_scale&&d.pc_scaled<d.sweep.pc_max;
+  $('what').innerHTML=`Chance of collision at this setting: <b>${oneIn(d.pc_scaled)}</b> (${LAB[d.tier_scaled]})`+(past?`<br><span style="color:var(--amber)">At this setting the risk only looks lower because we are less sure where the objects are. It is not proof of safety.</span>`:'');
+  $('advtxt').innerHTML=`Raw Pc: <b>${fmtPc(d.pc_scaled)}</b> (at ×${s.toFixed(1)}) · computed Pc ×1: ${fmtPc(d.pc)} · worst case over σ ×0.5–3: ${fmtPc(d.pc_max)} at σ ×${d.peak_scale}<br>Covariance source: ${esc(d.cov_source.join(' / '))} · TLE ages at closest approach: ${d.age_days.map(x=>x.toFixed(1)+' d').join(', ')} · Loss tier: ${d.loss_tier_scaled}<br>${d.tasking?'Tasking: '+esc(d.tasking)+'<br>':''}Why flagged: ${esc(d.why)}`;
+  plot(d);if($('adv').open)curve(d);
 }
-
-function plot(d){
-  const cols=['#4da3ff','#7a8cff','#b08cff'],tr=[];
-  [1,2,3].forEach((k,i)=>tr.push({x:d.ellipses[k].x,y:d.ellipses[k].y,mode:'lines',name:k+'σ combined',line:{color:cols[i],width:2}}));
+function plot(d){const cols=['#5aaeff','#8a9cff','#b894ff'],nms=['likely','possible','unlikely'],tr=[];
+  [1,2,3].forEach((k,i)=>tr.push({x:d.ellipses[k].x,y:d.ellipses[k].y,mode:'lines',name:nms[i],line:{color:cols[i],width:2}}));
   const t=Array.from({length:60},(_,i)=>i/59*2*Math.PI),r=d.hbr_km;
-  tr.push({x:t.map(a=>r*Math.cos(a)),y:t.map(a=>r*Math.sin(a)),mode:'lines',fill:'toself',name:`hard body ${(r*1000).toFixed(0)} m`,line:{color:'#ff4d5e'},fillcolor:'rgba(255,77,94,.5)'});
-  tr.push({x:[0,d.miss_km],y:[0,0],mode:'lines+markers',name:'miss vector '+d.miss_km.toFixed(2)+' km',line:{color:'#ffb020',width:2},marker:{size:[8,9],symbol:['circle','x']}});
-  Plotly.react('plot',tr,{paper_bgcolor:'#0b0f17',plot_bgcolor:'#0b0f17',font:{color:'#d8e1f0'},margin:{l:50,r:10,t:10,b:45},
-    xaxis:{title:'encounter plane, along miss (km)',gridcolor:'#1a2236',zerolinecolor:'#334'},
-    yaxis:{title:'km',scaleanchor:'x',gridcolor:'#1a2236',zerolinecolor:'#334'},legend:{orientation:'h',y:-0.22}},{displayModeBar:false,responsive:true});
-}
+  tr.push({x:t.map(a=>r*Math.cos(a)),y:t.map(a=>r*Math.sin(a)),mode:'lines',fill:'toself',name:'objects touch inside red dot',line:{color:'#ff5c6c'},fillcolor:'rgba(255,92,108,.6)'});
+  tr.push({x:[0,d.miss_km],y:[0,0],mode:'lines+markers',name:'predicted miss',line:{color:'#ffb429',width:2},marker:{size:[8,10],symbol:['circle','x']}});
+  Plotly.react('plot',tr,{paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:50,r:10,t:10,b:45},
+   xaxis:{title:'distance from predicted path (km)',gridcolor:'#1d2740',zerolinecolor:'#334'},yaxis:{title:'sideways (km)',scaleanchor:'x',gridcolor:'#1d2740',zerolinecolor:'#334'},legend:{orientation:'h',y:-0.25}},{displayModeBar:false,responsive:true});}
+function curve(d){const w=d.sweep;
+  Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:'#5aaeff'}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:'#ffb429',size:12}}],
+   {paper_bgcolor:'#0d121c',plot_bgcolor:'#0d121c',font:{color:'#e8eef9',size:13},margin:{l:60,r:10,t:8,b:40},xaxis:{title:'sigma scale',gridcolor:'#1d2740'},yaxis:{type:'log',title:'Pc',gridcolor:'#1d2740'},legend:{orientation:'h',y:-0.35}},{displayModeBar:false,responsive:true});}
+async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;
+  $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet.';}
+async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;
+  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius ${a.hard_body_radius_km*1000} m.</p>
+  <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
+  <p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
 
-function curve(d){
-  const w=d.sweep,y=w.pcs.map(p=>p>0?p:null),cur=d.pc_scaled>0?d.pc_scaled:null;
-  Plotly.react('curve',[{x:w.scales,y,mode:'lines+markers',name:'Pc vs sigma scale',line:{color:'#4da3ff'}},
-    {x:[d.sigma_scale],y:[cur],mode:'markers',name:'current',marker:{color:'#ffb020',size:11}}],
-    {paper_bgcolor:'#0b0f17',plot_bgcolor:'#0b0f17',font:{color:'#d8e1f0'},margin:{l:60,r:10,t:8,b:40},
-    xaxis:{title:'sigma scale',gridcolor:'#1a2236'},yaxis:{type:'log',title:'Pc',gridcolor:'#1a2236'},legend:{orientation:'h',y:-0.35}},{displayModeBar:false,responsive:true});
-}
-
-$('scale').oninput=()=>{$('sv').textContent='×'+(+$('scale').value).toFixed(1);clearTimeout(timer);timer=setTimeout(show,100);};
-document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{
-  if(!sel)return;
+$('close').onclick=()=>$('drawer').classList.remove('show');
+$('showAll').onclick=()=>{$('all').hidden=!$('all').hidden;$('showAll').textContent=$('all').hidden?'Show all events':'Hide all events';};
+$('q').oninput=allList;$('tld').ontoggle=drawTl;$('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
+$('scale').oninput=()=>{clearTimeout(timer);timer=setTimeout(show,100);};
+document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(!sel)return;
   await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,sigma_scale:+$('scale').value})});
-  $('note').value='';await show();await loadList();loadAudit();});
-$('verify').onclick=async()=>{
-  if(!sel)return;$('vres').textContent='running…';
-  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json();
-  $('vres').innerHTML=v.mc_pc===null?esc(v.note):`Foster <b class="mono">${fmtPc(v.foster_pc)}</b> vs Monte Carlo <b class="mono">${fmtPc(v.mc_pc)}</b> (error ${(v.rel_error*100).toFixed(1)}%, ${v.hits} hits). ${esc(v.note)}`;};
-$('byMax').onchange=loadList;
-setInterval(countdown,1000);
-fetch('/assumptions').then(r=>r.json()).then(a=>{$('assump').textContent=JSON.stringify(a,null,1)});
-loadList();loadAudit();
+  $('note').value='';await loadList();await show();});
+$('verify').onclick=async()=>{if(!sel)return;$('vres').textContent='running…';
+  const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),head=`Headline Pc (${(D.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(D.pc_scaled)}</b>`;
+  if(v.mc_pc===null){$('vres').innerHTML=`${head}<br>${esc(v.note)}`;return;}
+  const rm=(v.radius_km*1000).toFixed(0);
+  $('vres').innerHTML=`${head}<br>`+(v.inflated?`Check done at inflated radius ${rm} m to get enough samples; headline uses ${(D.hbr_km*1000).toFixed(0)} m.<br>`:`Check done at the real ${rm} m radius.<br>`)
+   +`At that radius: Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)}</b> (${v.hits} hits, error ${(v.rel_error*100).toFixed(1)}%). Both methods agree: <b>${v.rel_error<0.1?'yes':'no'}</b>.`;};
+$('bAss').onclick=()=>$('ovAss').classList.add('show');$('bAud').onclick=()=>{allAudit();$('ovAud').classList.add('show');};
+document.querySelectorAll('.ov .x').forEach(b=>b.onclick=()=>b.closest('.ov').classList.remove('show'));
+assump();loadList();
 </script></body></html>
