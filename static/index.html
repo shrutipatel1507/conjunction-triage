@@ -67,7 +67,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body><div class="wrap">
-<header><div class="brand">Conjunction<b>Triage</b></div><span class="note">Decision support only. A human decides.</span><div class="sp"></div>
+<header><div class="brand">Conjunction<b>Triage</b></div><span class="note">Decision support only: no automatic avoidance. A human decides.</span><div class="sp"></div>
  <span class="src">Data: <span id="src">–</span></span><button id="bAss">Assumptions</button><button id="bAud">Audit log</button></header>
 
 <div class="strip">
@@ -127,7 +127,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
     <div class="ctl"><span class="dim">Slow down</span><input id="dv" type="range" min="-0.1" max="0.1" step="0.005" value="0.02" aria-label="In-track burn"><span class="dim">Speed up</span></div>
     <div id="wtxt" style="font-size:14px"></div><div id="wcurve" style="height:190px"></div>
     <div class="dim" style="font-size:13px">Estimate only (simple linear in-track shift, about 3 × burn × time). Advice only: the operator decides.</div></div>
-   <div class="sec"><h3>Your decision</h3><input type="text" id="note" placeholder="Add a note (optional)" aria-label="Decision note">
+   <div class="sec"><h3>Your decision</h3><input type="text" id="note" placeholder="Add a note (optional)" aria-label="Decision note"><input type="text" id="op" placeholder="Your name (optional)" aria-label="Your name" maxlength="60" style="margin-top:6px">
     <div class="ctl"><button class="go" data-s="reviewed">Keep watching</button><button class="warn" data-s="escalated">Escalate</button><button data-s="dismissed">Dismiss</button></div>
     <div class="dim" style="font-size:13px">Your decision is logged. The computed risk stays visible.</div></div>
    <details id="adv"><summary>Advanced details</summary><div class="box" id="advtxt"></div><div id="curve" style="height:220px"></div>
@@ -254,10 +254,10 @@ function curve(d){const w=d.sweep;
   Plotly.react('curve',[{x:w.scales,y:w.pcs.map(p=>p>1e-12?p:null),mode:'lines+markers',name:'Pc vs sigma scale',line:{color:cv('--accent')}},{x:[d.sigma_scale],y:[d.pc_scaled>1e-12?d.pc_scaled:null],mode:'markers',name:'now',marker:{color:cv('--amber'),size:12}}],
    lay({margin:{l:56,r:8,t:6,b:38},xaxis:{title:'sigma scale',gridcolor:GRID},yaxis:{type:'log',title:'Pc',gridcolor:GRID},legend:{orientation:'h',y:-0.4}}),{displayModeBar:false,responsive:true});}
 
-async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;fetch('/audit/verify').then(r=>r.json()).then(v=>{$('chain').innerHTML=v.ok?`<span class="t-GREEN">✓ Chain verified</span> (${v.rows} entries, each linked to the one before by SHA-256)`:`<span class="t-RED">⚠ Chain broken at entry ${v.first_broken_row}</span>: the log was edited or an entry was removed`;});
+async function allAudit(){const a=await (await fetch('/audit')).json();$('audH').textContent=`Audit log (${a.length})`;fetch('/audit/verify').then(r=>r.json()).then(v=>{$('chain').innerHTML=v.ok?`<span class="t-GREEN">✓ Chain verified</span> (${v.rows} entries, each linked to the one before by SHA-256). Head: <code>${v.head.slice(0,8)}…</code> note it down to detect removed last rows.`:`<span class="t-RED">⚠ Chain broken at entry ${v.first_broken_row}</span>: the log was edited or an entry was removed. Head: <code>${v.head.slice(0,8)}…</code>`;});
   $('audit').innerHTML=a.length?`<table>${a.map(r=>`<tr><td>${r.at.slice(5,16).replace('T',' ')}</td><td>${esc(r.objects)}</td><td>${esc(r.status)}</td><td>${esc(r.note)}</td><td>risk ${oneIn(r.pc_at_decision)}, uncertainty ×${r.sigma_scale}</td></tr>`).join('')}</table>`:'No decisions logged yet. Decisions you make on an event appear here.';}
 async function assump(){const a=await (await fetch('/assumptions')).json(),sg=v=>v.map(x=>x+' km').join(' / ');$('src').textContent=a.data_source;TIERS=a.pc_tiers;
-  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius ${a.hard_body_radius_km*1000} m.</p>
+  $('assump').innerHTML=`<h3>Assumptions</h3><p><b>${esc(a.statement)}</b></p><p>Data source: ${esc(a.data_source)}. Screening: ${a.horizon_h} h, ${a.step_s} s steps, miss &lt; ${a.miss_threshold_km} km. Hard-body radius: ${esc(a.hard_body_radius)}.</p>
   <table><tr><th>Class</th><th>1-sigma at epoch (radial / in-track / cross-track)</th><th>Growth per day</th><th>Value</th><th>Source</th></tr>${Object.entries(a.classes).map(([k,v])=>`<tr><td>${k}</td><td>${sg(v.sigma0_rtn_km)}</td><td>${sg(v.growth_km_per_day)}</td><td>${v.value}</td><td>${esc(v.source)}</td></tr>`).join('')}</table>
   <p>${esc(a.class_rule)}. Uncertainty grows with the age of the orbit data.</p><p>Risk tiers: HIGH &ge; ${a.pc_tiers.RED}, MEDIUM &ge; ${a.pc_tiers.AMBER}. Loss tiers (${esc(a.loss_tiers.note)}): RED &ge; ${a.loss_tiers.RED}, AMBER &ge; ${a.loss_tiers.AMBER}.</p>`;}
 
@@ -266,7 +266,7 @@ $('q').oninput=render;$('sort').onchange=render;
 $('adv').ontoggle=()=>D&&$('adv').open&&curve(D);
 $('scale').oninput=()=>{clearTimeout(timer);timer=setTimeout(show,100);};
 document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=async()=>{if(sel==null)return;
-  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,sigma_scale:+$('scale').value})});
+  await fetch(`/events/${sel}/override`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({status:b.dataset.s,note:$('note').value,operator:$('op').value,sigma_scale:+$('scale').value})});
   $('note').value='';await loadList();});
 $('verify').onclick=async()=>{if(sel==null)return;$('vres').textContent='Running…';
   const v=await (await fetch(`/events/${sel}/verify?sigma_scale=${$('scale').value}`,{method:'POST'})).json(),tol=3*Math.sqrt(v.hits)/v.samples;
