@@ -60,7 +60,7 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent)}
 </div>
 
 <h2>Distance vs real risk</h2><p class="sub">The closest pass is not always the most dangerous one. Click any row for details.</p>
-<div class="hero"><div class="col"><h3>Ranked by distance only</h3><div id="h1"></div></div><div class="col ours"><h3>Ranked by collision risk (ours)</h3><div id="h2"></div></div></div>
+<div class="hero"><div class="col"><h3>Ranked by distance only</h3><div id="h1"></div></div><div class="col ours"><h3 id="h2t">Ranked by collision risk (nominal)</h3><div id="h2"></div></div></div>
 
 <h2>Needs attention</h2><p class="sub">The few approaches worth a human's time, highest first.</p>
 <p><label><input type="checkbox" id="byMax"> Robust ranking (worst case over sigma ×0.5–3)</label></p>
@@ -109,11 +109,13 @@ const badges=e=>(e.source==='CDM'?'<span class="badge" style="color:#7fe0ff;bord
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
+  const rb=$('byMax').checked,key=e=>rb?Math.max(e.pc,e.pc_max||0):e.pc;
+  $('h2t').textContent=`Ranked by collision risk (${rb?'worst case':'nominal'})`;
   const byD=LIST.slice().sort((a,b)=>a.rank_dist-b.rank_dist);
   $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=oneIn(LIST[0].pc).replace('about ','');
   $('h1').innerHTML=byD.slice(0,5).map((e,i)=>`<div class="hr" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small></div>`).join('');
-  $('h2').innerHTML=LIST.slice(0,5).map((e,i)=>{const far=e.rank_dist>5;return `<div class="hr ${far?'hl':''}" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small>${far?`<small class="why">Ranked #${e.rank_dist} by distance, #${e.rank_pc} by risk</small>`:''}</div>`}).join('');
-  const rb=$('byMax').checked,key=e=>rb?Math.max(e.pc,e.pc_max||0):e.pc,g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(e=>needs(e)||(rb&&e.pc_max>=1e-6)).sort((a,b)=>g(a)-g(b)||key(b)-key(a)).slice(0,10);
+  $('h2').innerHTML=LIST.slice().sort((a,b)=>key(b)-key(a)).slice(0,5).map((e,i)=>{const far=e.rank_dist>5;return `<div class="hr ${far?'hl':''}" data-id="${e.id}"><b>${i+1}. ${nm(e)}</b>${badges(e)}<small>${e.miss_km.toFixed(1)} km apart · ${LAB[e.tier]} risk</small>${far?`<small class="why">Ranked #${e.rank_dist} by distance, #${e.rank_pc} by risk</small>`:''}</div>`}).join('');
+  const g=e=>esc_(e)?0:dis_(e)?2:1,cards=LIST.filter(e=>needs(e)||(rb&&e.pc_max>=1e-6)).sort((a,b)=>g(a)-g(b)||key(b)-key(a)).slice(0,10);
   $('cards').innerHTML=cards.length?cards.map(e=>`<div class="card b-${e.tier}" data-id="${e.id}"><span class="lab t-${e.tier}">${LAB[e.tier]} RISK</span>${badges(e)}
    <div class="nm">${nm(e)}</div><div>Closest approach in <b>${hrs(e)}</b> · passes <b>${e.miss_km.toFixed(1)} km</b> apart</div>
    <div>Chance of collision: <b>${oneIn(e.pc)}</b></div><div class="dim">${esc(reason(e))}</div></div>`).join(''):'<p class="dim">Nothing needs attention right now.</p>';
