@@ -50,7 +50,7 @@ python -m uvicorn app:app
 
 👉 **http://localhost:8000**
 
-> ⏱️ **Startup takes about 50 seconds** for ~2,000 objects (about 75 seconds on a first run, which also downloads the TLEs).
+> ⏱️ **Startup takes up to about a minute** for ~2,000 objects (a first run also downloads the TLEs).
 
 ### 🧪 Run the tests
 
@@ -263,7 +263,8 @@ conjunction-triage/
 ├── assets/
 │   └── banner.svg      # README banner
 ├── data/
-│   └── tles.txt        # Cached TLE data
+│   ├── seed_tles.txt   # Committed fallback TLEs (~300 objects)
+│   └── tles.txt        # Cached TLE data (not committed)
 └── requirements.txt    # Python dependencies
 ```
 
