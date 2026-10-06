@@ -104,7 +104,7 @@ function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.t
   if(e.sigma_miss_km>=e.miss_km)return `Their positions are uncertain by about ±${sg} km (${age}-day-old data), as large as the gap, so the risk is ${e.tier==='GREEN'?'still low':'real'}.`;
   if(e.mahalanobis>=4)return `Their positions are well known (±${sg} km), so a ${m} km gap is safe.`;
   return `Their positions are known to about ±${sg} km against a ${m} km gap.`;}
-const badges=e=>(e.source==='CDM'?'<span class="badge" style="color:#7fe0ff;border-color:#2a7a99">CDM</span>':'')+(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
+const badges=e=>(e.source==='CDM'?'<span class="badge" style="color:#7fe0ff;border-color:#2a7a99">CDM</span>':'')+(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.tier!=='GREEN'&&e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
