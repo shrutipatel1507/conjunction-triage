@@ -1,5 +1,4 @@
 __pycache__/
 data/*
 !data/seed_tles.txt
-venv/ 
-__pycache__/ 
+venv/
