@@ -4,3 +4,4 @@ sgp4
 numpy
 scipy
 requests
+pytest

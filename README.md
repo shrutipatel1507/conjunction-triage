@@ -21,7 +21,7 @@ ConjunctionTriage analyzes satellite close approaches and ranks them by **Probab
 | 🎯 Risk Ranking | 📊 Pc Analysis | 🔬 Verification | 📋 Audit |
 |:---:|:---:|:---:|:---:|
 | Rank by collision probability | Covariance dilution sweep | Monte Carlo + Chan series | Human decisions logged |
-| *Not just miss distance* | *0.5× → 3×* | *2M / 20M samples* | *CSV export* |
+| *Not just miss distance* | *0.5× → 3×* | *2M samples (20M via API)* | *CSV export* |
 
 ---
 
@@ -50,7 +50,7 @@ python -m uvicorn app:app
 
 👉 **http://localhost:8000**
 
-> ⏱️ **Startup takes about 30 seconds** for ~2,000 objects.
+> ⏱️ **Startup takes about 50 seconds** for ~2,000 objects (about 75 seconds on a first run, which also downloads the TLEs).
 
 ### 🧪 Run the tests
 
@@ -161,7 +161,7 @@ Cross-check the primary Foster Pc with two independent methods:
 
 | Method | Detail |
 |:---|:---|
-| 🎲 **Monte Carlo** | 2 million or 20 million samples |
+| 🎲 **Monte Carlo** | 2 million samples in the dashboard (20 million via the API) |
 | 🧮 **Analytical** | Independent Chan-series Pc calculation |
 
 ### 💥 Expected Loss
@@ -218,8 +218,18 @@ The assumed covariance model can be replaced with real **Conjunction Data Messag
 
 | Method | Endpoint | Purpose |
 |:---:|:---|:---|
-| `POST` | `/cdm` | Submit CDM covariance data |
-| `POST` | `/cdm/ingest` | Ingest CDM data into the pipeline |
+| `GET` | `/events` | All events, ranked by Pc |
+| `GET` | `/events/{id}` | Event detail at a chosen `sigma_scale` |
+| `POST` | `/events/{id}/override` | Reviewed / escalated / dismissed, with note and operator |
+| `POST` | `/events/{id}/verify` | Monte Carlo and Chan-series check of Pc |
+| `GET` | `/events/{id}/whatif` | Advice-only in-track burn estimate |
+| `POST` | `/analyze` | Check any two objects (`GET /analyze/{id}`, `POST /analyze/{id}/add`) |
+| `GET` | `/objects` | Search tracked objects by name or NORAD id |
+| `GET` | `/triage-proof` | Simulated risk captured vs alerts reviewed |
+| `GET` | `/audit`, `/audit.csv`, `/audit/verify` | Audit log, CSV export, hash-chain check |
+| `GET` | `/assumptions` | All assumptions and scale numbers |
+| `POST` | `/cdm` | Submit CDM covariance for an event |
+| `POST` | `/cdm/ingest` | Create an event from a CDM |
 
 > 💡 With the app running, FastAPI's interactive docs are typically available at **http://localhost:8000/docs**.
 
@@ -288,7 +298,7 @@ conjunction-triage/
 - [ ] 🕰️ Historical conjunction tracking and Pc trend analysis
 - [ ] 🏷️ Improved object classification
 - [ ] 🧠 Advanced uncertainty models
-- [ ] 🛠️ Maneuver simulation
+- [ ] 🛠️ Full maneuver planning (only a rough what-if estimate exists today)
 - [ ] 🔗 Operational data integration
 
 ---
