@@ -261,6 +261,37 @@ def analyze_add(aid: str):
     return summary(e)
 
 
+PROOF = {}
+
+
+@app.get("/triage-proof")
+def triage_proof():
+    """Simulate true relative positions from each event's covariance and count collisions, then compare the two orderings."""
+    evs = [e for e in EVENTS.values() if not e.get("demo")]  # injected demo events are synthetic
+    if PROOF.get("n") != len(evs):
+        N = 200_000
+        for f in (1, 3, 10, 30):  # inflate the radius only if simulated collisions would be too few
+            p = np.array([e["base"]["pc"] if f == 1 else pc.foster_pc(e["base"]["miss_km"], e["base"]["C2"], e["base"]["hbr_km"] * f) for e in evs])
+            if N * p.sum() >= 500:
+                break
+        rng = np.random.default_rng(0)
+        hits = np.zeros(len(evs))
+        for i in np.nonzero(N * p >= 0.01)[0]:  # events with ~zero expected hits are not sampled
+            b = evs[i]["base"]
+            x = rng.multivariate_normal([b["miss_km"], 0.0], b["C2"], N)
+            hits[i] = int((np.hypot(x[:, 0], x[:, 1]) < b["hbr_km"] * f).sum())
+        PROOF.update(n=len(evs), N=N, f=f, hits=hits, evs=evs)
+    hits, evs = PROOF["hits"], PROOF["evs"]
+    if hits.sum() == 0:
+        raise HTTPException(404, "no simulated collisions")
+    out = {"events": len(evs), "samples": PROOF["N"], "radius_scale": PROOF["f"], "hits": int(hits.sum())}
+    for name, key in (("distance", "rank_dist"), ("pc", "rank_pc")):
+        cum = np.cumsum(hits[np.argsort([e[key] for e in evs])]) / hits.sum()
+        xs = np.unique(np.round(np.geomspace(1, len(evs), 120)).astype(int))
+        out[name] = {"x": xs.tolist(), "y": cum[xs - 1].tolist(), "need90": int(np.argmax(cum >= 0.9)) + 1}
+    return out
+
+
 class Cov(BaseModel):  # CCSDS CDM RTN position covariance terms, m^2
     CR_R: float
     CT_R: float

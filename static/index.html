@@ -97,6 +97,8 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
    <div class="card"><h2>Age of orbit data</h2><p class="sub" id="i4"></p><div id="cAg" style="height:260px"></div></div>
   </div>
 
+  <div class="card" style="margin-top:18px"><h2>Does ranking by risk help?</h2><p class="sub" id="pfs">Simulating collisions…</p><div id="cPf" style="height:300px"></div></div>
+
   <div class="card" style="margin-top:18px"><h2>Check two objects</h2><p class="sub">Pick any two tracked objects to see their risk over the next 72 hours. Nothing is added to the list unless you ask.</p>
    <div class="ctl"><input type="text" id="c1" list="dl" placeholder="Object 1: name or NORAD id" style="flex:1"><input type="text" id="c2" list="dl" placeholder="Object 2: name or NORAD id" style="flex:1"><button class="go" id="cgo">Check</button></div><datalist id="dl"></datalist>
    <div id="cout" hidden><div id="cres" style="font-size:15px"></div><div id="cplot" style="height:300px"></div>
@@ -274,5 +276,11 @@ $('cver').onclick=async()=>{if(!AN)return;$('cvres').textContent='Running…';
   $('cvres').innerHTML=`Headline Pc (${(AD.hbr_km*1000).toFixed(0)} m radius): <b>${fmtPc(AD.pc)}</b><br>`+(v.mc_pc===null?esc(v.note):`${v.inflated?esc(v.note)+'<br>':''}Foster <b>${v.foster_pc.toExponential(1)}</b>, Monte Carlo <b>${v.mc_pc.toExponential(1)} ± ${tol.toExponential(1)}</b> (3σ, ${v.hits} hits). ${v.hits<100?'Too few hits for a tight check.':'Both methods agree: <b>'+(Math.abs(v.mc_pc-v.foster_pc)<=tol?'yes':'no')+'</b>.'}`);};
 $('cadd').onclick=async()=>{if(!AN)return;await cerr(await fetch(`/analyze/${AN}/add`,{method:'POST'}));$('cvres').textContent='Added to the triage list.';await loadList();};
 ['c1','c2'].forEach(id=>$(id).oninput=async()=>{const q=$(id).value.trim();if(q.length<2)return;const r=await (await fetch('/objects?q='+encodeURIComponent(q))).json();$('dl').innerHTML=r.map(o=>`<option value="${esc(o.name)}">${o.norad}</option>`).join('');});
-assump().then(loadList);
+async function proof(){try{const d=await cerr(await fetch('/triage-proof'));
+  const line=(k,name,c)=>({x:d[k].x,y:d[k].y,mode:'lines',name,line:{color:c,width:2.5}});
+  Plotly.react('cPf',[line('distance','ranked by distance',cv('--dim')),line('pc','ranked by risk',cv('--accent'))],lay({margin:{l:56,r:8,t:6,b:44},
+   xaxis:{type:'log',title:'alerts reviewed, best first',gridcolor:GRID},yaxis:{title:'share of simulated risk captured',range:[0,1.02],tickformat:'.0%',gridcolor:GRID},legend:{orientation:'h',y:-0.35}}),{displayModeBar:false,responsive:true});
+  $('pfs').innerHTML=`To capture 90% of simulated collisions, review <b>${d.pc.need90}</b> alerts ranked by risk, versus <b>${d.distance.need90}</b> ranked by distance (of ${d.events}). <span class="dim">Simulated under our own uncertainty model${d.radius_scale>1?`, with the hard-body radius ×${d.radius_scale} so enough collisions occur`:''} (${d.hits} simulated collisions). It shows how well each ordering works, not a real-world guarantee.</span>`;}
+ catch(e){$('pfs').textContent='Not available: '+e.message;}}
+assump().then(loadList).then(proof);
 </script></body></html>
