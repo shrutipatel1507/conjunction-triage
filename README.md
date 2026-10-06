@@ -60,7 +60,7 @@ python -m pytest tests
 
 ### 🌐 Offline or want fresh data?
 
-- **Offline?** The app automatically falls back to a small simulated dataset.
+- **Offline?** The app falls back to the stale cache, then the committed seed file (about 300 objects), then a small simulated set.
 - **Force a fresh TLE download** by deleting the cache:
 
 ```bash
@@ -211,6 +211,17 @@ The assumed covariance model can be replaced with real **Conjunction Data Messag
 | **04** 🎚️ | Move the **covariance slider** | How Pc responds |
 | **05** 🔬 | Run **Monte Carlo + Chan series** | Independent agreement with Foster Pc |
 | **06** 📋 | **Escalate**, then open the **Audit Log** | Human decision tracking |
+
+---
+
+## 🧰 More Tools
+
+- **Two-object checker:** pick any two tracked objects (name or NORAD id) and get their closest approach over 72 h, Pc, a "why" text and a Verify button. It is not added to the ranked list or audit log unless you click "Add to triage list".
+- **Triage-quality chart:** compares how many alerts you must review to capture 90% of risk when ranking by distance versus by Pc. It is **simulated under our own uncertainty model** (positions drawn from our assumed covariances, with the hard-body radius enlarged if collisions would be too few). It shows how well each ordering works, not a real-world guarantee.
+- **Manoeuvre what-if:** a rough estimate of how a small in-track burn about 24 h before closest approach would change the miss and Pc (a linear in-track shift, about 3 x burn x time). Advice only, not a manoeuvre plan.
+- **By-object view:** lists each object's events and total risk, searchable by name or NORAD id.
+- **Hash-chained audit log:** each decision is linked to the previous one by SHA-256, and `/audit/verify` reports the first broken row. Limit: removing the *last* rows cannot be detected unless you have noted the head hash, which the audit window shows.
+- **TLE fallback order:** fresh cache, live CelesTrak (a failed group is skipped and the source says "partial"), stale cache, a committed seed file (`data/seed_tles.txt`, about 300 older objects, so uncertainty is larger), then a 50-object simulation. The header always shows which source is in use.
 
 ---
 
