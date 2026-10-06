@@ -1,4 +1,7 @@
-import csv, hashlib, io, json, sqlite3, time
+import os
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+import csv, hashlib, io, json, sqlite3, threading, time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
@@ -107,6 +110,7 @@ def build():
 @asynccontextmanager
 async def lifespan(app):
     build()
+    proof_refresh()
     yield
 
 
@@ -294,34 +298,48 @@ def analyze_add(aid: str):
     refresh(e)
     EVENTS[aid] = e
     rank_all()
-    PROOF.clear()
+    proof_refresh()
     return summary(e)
 
 
 PROOF = {}
+PROOF_LOCK = threading.Lock()
+PROOF_VER = 0
+
+
+def proof_data():
+    """Simulated collisions per event. One computation at a time: other callers wait on the lock instead of recomputing."""
+    with PROOF_LOCK:
+        evs = [e for e in EVENTS.values() if not e.get("demo")]  # injected demo events are synthetic
+        if PROOF.get("ver") != PROOF_VER or PROOF.get("n") != len(evs):
+            N = 200_000
+            for f in (1, 3, 10, 30):  # inflate the radius only if simulated collisions would be too few
+                p = np.array([e["base"]["pc"] if f == 1 else pc.foster_pc(e["base"]["miss_km"], e["base"]["C2"], e["base"]["hbr_km"] * f) for e in evs])
+                if N * p.sum() >= 500:
+                    break
+            rng = np.random.default_rng(0)
+            hits = np.zeros(len(evs))
+            for i in np.nonzero(N * p >= 0.01)[0]:  # events with ~zero expected hits are not sampled
+                b = evs[i]["base"]
+                x = rng.multivariate_normal([b["miss_km"], 0.0], b["C2"], N)
+                hits[i] = int((np.hypot(x[:, 0], x[:, 1]) < b["hbr_km"] * f).sum())
+            PROOF.update(ver=PROOF_VER, n=len(evs), N=N, f=f, hits=hits, evs=evs)
+        return PROOF["hits"], PROOF["evs"], PROOF["N"], PROOF["f"]
+
+
+def proof_refresh():  # recompute in the background whenever the event set or a covariance changes
+    global PROOF_VER
+    PROOF_VER += 1
+    threading.Thread(target=proof_data, daemon=True).start()
 
 
 @app.get("/triage-proof")
 def triage_proof():
-    """Simulate true relative positions from each event's covariance and count collisions, then compare the two orderings."""
-    evs = [e for e in EVENTS.values() if not e.get("demo")]  # injected demo events are synthetic
-    if PROOF.get("n") != len(evs):
-        N = 200_000
-        for f in (1, 3, 10, 30):  # inflate the radius only if simulated collisions would be too few
-            p = np.array([e["base"]["pc"] if f == 1 else pc.foster_pc(e["base"]["miss_km"], e["base"]["C2"], e["base"]["hbr_km"] * f) for e in evs])
-            if N * p.sum() >= 500:
-                break
-        rng = np.random.default_rng(0)
-        hits = np.zeros(len(evs))
-        for i in np.nonzero(N * p >= 0.01)[0]:  # events with ~zero expected hits are not sampled
-            b = evs[i]["base"]
-            x = rng.multivariate_normal([b["miss_km"], 0.0], b["C2"], N)
-            hits[i] = int((np.hypot(x[:, 0], x[:, 1]) < b["hbr_km"] * f).sum())
-        PROOF.update(n=len(evs), N=N, f=f, hits=hits, evs=evs)
-    hits, evs = PROOF["hits"], PROOF["evs"]
+    """Simulate true relative positions from each event's covariance, count collisions, compare the two orderings."""
+    hits, evs, N, f = proof_data()
     if hits.sum() == 0:
         raise HTTPException(404, "no simulated collisions")
-    out = {"events": len(evs), "samples": PROOF["N"], "radius_scale": PROOF["f"], "hits": int(hits.sum())}
+    out = {"events": len(evs), "samples": N, "radius_scale": f, "hits": int(hits.sum())}
     for name, key in (("distance", "rank_dist"), ("pc", "rank_pc")):
         cum = np.cumsum(hits[np.argsort([e[key] for e in evs])]) / hits.sum()
         xs = np.unique(np.round(np.geomspace(1, len(evs), 120)).astype(int))
@@ -368,7 +386,7 @@ def import_cdm(body: CDM):
     e["cdm"] = cur
     refresh(e)
     rank_all()
-    PROOF.clear()
+    proof_refresh()
     return summary(e)
 
 
@@ -404,7 +422,7 @@ def ingest_cdm(body: CdmIngest):
     refresh(e)
     EVENTS[e["id"]] = e
     rank_all()
-    PROOF.clear()
+    proof_refresh()
     return summary(e)
 
 
