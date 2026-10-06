@@ -5,8 +5,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
-:root{--bg:#070b14;--panel:#0e1526;--raise:#141d34;--line:#222e4c;--fg:#e6ecf8;--dim:#8d9bb8;--accent:#4fd1e8;
---red:#ff5d6c;--amber:#ffb84d;--green:#4fdca0;color-scheme:dark}
+:root{--bg:#060a16;--panel:rgba(18,27,50,.72);--raise:rgba(255,255,255,.06);--line:rgba(140,170,255,.16);--fg:#e9eefc;--dim:#93a2c4;--accent:#5ee0f5;--accent2:#8b7bff;--red:#ff5d73;--amber:#ffbf5c;--green:#4de3a8;color-scheme:dark}
+:root[data-theme="light"]{--bg:#eef2fb;--panel:rgba(255,255,255,.85);--raise:rgba(20,40,90,.06);--line:rgba(30,60,130,.14);--fg:#14203a;--dim:#5d6b88;--accent:#0b7f9c;--accent2:#5b4bd6;--red:#d93a4b;--amber:#b87400;--green:#1b8f5f;color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 Manrope,system-ui,"Segoe UI",sans-serif;overflow-x:hidden}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -65,52 +65,75 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
 #scope circle[data-id]{cursor:pointer}#scope circle[data-id]:hover{stroke:var(--fg);stroke-width:2}
 @media(max-width:980px){.g2,.scopebox{grid-template-columns:1fr}.main{grid-template-columns:1fr}.side{position:static;max-height:none}.strip h1{margin-left:0}.note,.src{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style></head>
-<body><div class="wrap">
-<header><div class="brand">Conjunction<b>Triage</b></div><span class="note">Decision support only: no automatic avoidance. A human decides.</span><div class="sp"></div>
- <span class="src">Data: <span id="src">–</span></span><button id="bAss">Assumptions</button><button id="bAud">Audit log</button></header>
 
-<div class="strip">
- <div><div class="n" id="s1">–</div><div class="l">approaches checked</div></div>
- <div><div class="n" id="s2">–</div><div class="l">need attention</div></div>
- <div><div class="n hot" id="s3">–</div><div class="l">highest collision risk <span class="tip" tabindex="0" data-tip="Collision risk is the chance the two objects actually touch, estimated from their paths and how uncertain those paths are.">?</span></div></div>
- <h1>Every dot is a close approach in the next 72 hours. Higher means more dangerous, not just closer.</h1>
-</div>
-
-<div class="main">
- <div>
-  <div class="card"><h2>Next 72 hours</h2><p class="sub">Select a dot to open it. The dashed lines mark where medium and high risk begin.</p>
+body{background:radial-gradient(900px 500px at 85% -10%,rgba(139,123,255,.22),transparent 60%),radial-gradient(800px 500px at 10% 0%,rgba(94,224,245,.16),transparent 60%),var(--bg);background-attachment:fixed}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+nav{background:var(--panel);backdrop-filter:blur(14px);border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px}
+nav .brand{font-weight:800;font-size:19px;padding:0 8px 18px;letter-spacing:-.01em}nav .brand b{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav .brand::before{content:"\25C9  ";color:var(--accent)}
+nav a,nav .navb{color:var(--dim);text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:14px;transition:.15s;background:none;border:0;text-align:left;cursor:pointer;width:100%}
+nav a:hover,nav .navb:hover{background:var(--raise);color:var(--fg)}
+nav a.on{background:linear-gradient(90deg,rgba(94,224,245,.18),rgba(139,123,255,.12));color:var(--fg);box-shadow:inset 3px 0 var(--accent)}
+nav .foot{margin-top:auto;font-size:12px;color:var(--dim);padding:8px}
+main{padding:24px 28px 60px;min-width:0}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}.top h1{margin:0;font-size:28px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(90deg,var(--fg),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:12px;color:var(--amber);border:1px solid var(--line);background:var(--raise);border-radius:14px;padding:3px 12px}
+button,select,input{border-radius:10px;transition:.15s}
+button.go{background:linear-gradient(90deg,var(--accent),var(--accent2));border:0;color:#04121f}button.warn{background:linear-gradient(90deg,var(--red),#ff8a5c);border:0;color:#2a0409}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:18px}
+.kpi,.card{background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:16px 20px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.kpi{position:relative;overflow:hidden}.kpi::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.kpi:nth-child(2)::before{background:linear-gradient(90deg,var(--amber),#ff8a5c)}.kpi:nth-child(3)::before{background:linear-gradient(90deg,var(--red),#ff8a5c)}.kpi:nth-child(4)::before{background:linear-gradient(90deg,var(--green),var(--accent))}
+.kpi span{font-size:13px;color:var(--dim);font-weight:500}.kpi b{display:block;font-size:30px;line-height:1.25;font-weight:800;letter-spacing:-.02em}
+.card{margin-bottom:18px}.list{margin-top:0}.split{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
+.side{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow-y:auto}
+.pg{display:none}.pg.on{display:block;animation:pgin .35s ease}@keyframes pgin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.chip{padding:5px 14px;border-radius:20px}.chip[aria-pressed=true]{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#04121f;border-color:transparent}
+th{background:var(--bg);text-transform:uppercase;letter-spacing:.06em;font-size:12px}tr.row:hover,tr.row.sel{background:var(--raise)}
+.pill{border:1px solid currentColor;background:var(--raise)}.pill.p-RED{box-shadow:0 0 12px rgba(255,93,115,.35)}
+.kv div,.box{border:1px solid var(--line);border-radius:12px}
+.ov{background:rgba(2,6,16,.72);backdrop-filter:blur(4px);z-index:50}.ov>div{background:var(--bg);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+:root[data-theme="light"] .p-RED{background:#fde3e6}:root[data-theme="light"] .p-AMBER{background:#fdf0d5}:root[data-theme="light"] .p-GREEN{background:#d9f5e8}
+:root[data-theme="light"] .demo{color:#7a4fc4}:root[data-theme="light"] .risky{color:#9a6200}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+@media(max-width:1100px){.split{grid-template-columns:1fr}.side{position:static;max-height:none}}
+@media(max-width:980px){.app{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}nav .brand,nav .foot{display:none}nav a,nav .navb{width:auto}.kpis{grid-template-columns:1fr 1fr}main{padding:16px}}
+</style><script>try{if(localStorage.getItem("ct-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script></head>
+<body><div class="app">
+<nav><div class="brand">Conjunction<b>Triage</b></div>
+<a href="#overview" data-p="overview">Overview</a><a href="#events" data-p="events">Events</a><a href="#objects" data-p="objects">Objects</a><a href="#check" data-p="check">Check a pair</a>
+<button class="navb" id="bAud">Audit log</button><button class="navb" id="bAss">Assumptions</button>
+<div class="foot">Data: <span id="src">&ndash;</span><br><button id="theme" style="margin-top:8px;width:100%">Toggle theme</button></div></nav>
+<main>
+<div class="top"><h1 id="title">Overview</h1><span class="dim" style="font-size:13px">Live close-approach triage &middot; next 72 hours</span><span class="tag">Decision support only: no automatic avoidance. A human decides.</span></div>
+<section class="pg on" id="p-overview">
+<div class="kpis"><div class="kpi"><span>Approaches checked</span><b id="s1">&ndash;</b></div><div class="kpi"><span>Need attention</span><b id="s2">&ndash;</b></div><div class="kpi"><span>Highest collision risk <span class="tip" tabindex="0" data-tip="Collision risk is the chance the two objects actually touch, estimated from their paths and how uncertain those paths are.">?</span></span><b id="s3" class="t-RED">&ndash;</b></div><div class="kpi"><span>Median data age</span><b id="s4">&ndash;</b></div></div>
+<div class="card"><h2>Next 72 hours</h2><p class="sub">Select a dot to open it. The dashed lines mark where medium and high risk begin.</p>
    <div id="radar" style="height:420px"></div>
    <div class="legend"><span><i style="background:var(--red)"></i>High</span><span><i style="background:var(--amber)"></i>Medium</span><span><i style="background:var(--green)"></i>Low</span><span><i style="border:2px solid var(--accent)"></i>Selected</span></div></div>
 
-  <div class="card" style="margin-top:18px"><h2>Conjunction scope</h2><p class="sub">A target view of all 72 hours at once. Select a dot to open it.</p>
+  <div class="card"><h2>Conjunction scope</h2><p class="sub">A target view of all 72 hours at once. Select a dot to open it.</p>
    <div class="scopebox"><div id="scope"></div><div>
     <p><b style="color:var(--fg)">Centre:</b> the two objects touch. Each ring is a miss distance, so dots near the middle are the tightest passes.</p>
     <p><b style="color:var(--fg)">Angle:</b> when it happens. The top is now, and time runs clockwise through 72 hours.</p>
     <p><b style="color:var(--fg)">Size:</b> bigger dots carry higher collision risk. Colour shows the risk level.</p>
     <p>This is a schematic of timing and miss distance, not the real orbit shapes.</p></div></div></div>
 
-  <div class="g2">
+  <div class="g2" style="margin-top:0">
    <div class="card"><h2>Distance vs risk</h2><p class="sub" id="i1"></p><div id="cSc" style="height:300px"></div></div>
    <div class="card"><h2>Uncertainty vs gap</h2><p class="sub" id="i2"></p><div id="cUn" style="height:300px"></div></div>
    <div class="card"><h2>Workload by time window</h2><p class="sub" id="i3"></p><div id="cLd" style="height:260px"></div></div>
    <div class="card"><h2>Age of orbit data</h2><p class="sub" id="i4"></p><div id="cAg" style="height:260px"></div></div>
   </div>
 
-  <div class="card" style="margin-top:18px"><h2>Does ranking by risk help?</h2><p class="sub" id="pfs">Simulating collisions…</p><div id="cPf" style="height:300px"></div></div>
+  <div class="card"><h2>Does ranking by risk help?</h2><p class="sub" id="pfs">Simulating collisions…</p><div id="cPf" style="height:300px"></div></div>
 
-  <div class="card" style="margin-top:18px"><h2>Check two objects</h2><p class="sub">Pick any two tracked objects to see their risk over the next 72 hours. Nothing is added to the list unless you ask.</p>
-   <div class="ctl"><input type="text" id="c1" list="dl" placeholder="Object 1: name or NORAD id" style="flex:1"><input type="text" id="c2" list="dl" placeholder="Object 2: name or NORAD id" style="flex:1"><button class="go" id="cgo">Check</button></div><datalist id="dl"></datalist>
-   <div id="cout" hidden><div id="cres" style="font-size:15px"></div><div id="cplot" style="height:300px"></div>
-    <div class="ctl"><span class="dim">Less</span><input id="cscale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span><button id="cver">Verify</button><button id="cadd">Add to triage list</button></div><div class="box" id="cvres"></div></div></div>
-
-  <div class="card list"><div class="lh"><h2>Ranked events</h2>
+  </section>
+<section class="pg" id="p-events"><div class="split"><div><div class="card list"><div class="lh"><h2>Ranked events</h2>
    <input type="search" id="q" placeholder="Search by object name or NORAD id" aria-label="Search by object name or NORAD id"> <button id="vMode">By object</button>
    <button class="chip" data-t="">All</button><button class="chip" data-t="RED">High</button><button class="chip" data-t="AMBER">Medium</button><button class="chip" data-t="GREEN">Low</button>
    <select id="sort" aria-label="Sort"><option value="risk">Sort by risk</option><option value="dist">Sort by distance</option><option value="time">Sort by time</option></select></div>
-   <div class="tbl"><table><thead id="th"></thead><tbody id="rows"></tbody></table></div></div>
- </div>
-
+   <div class="tbl"><table><thead id="th"></thead><tbody id="rows"></tbody></table></div></div></div>
  <aside class="card side" aria-label="Selected event">
   <div id="dempty" class="dim">Select a dot on the chart or a row in the list to see details.</div>
   <div id="dbody" hidden>
@@ -133,8 +156,14 @@ details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600
    <details id="adv"><summary>Advanced details</summary><div class="box" id="advtxt"></div><div id="curve" style="height:220px"></div>
     <button id="verify">Run verification</button><div class="box" id="vres">Re-checks the calculation with 2 million Monte Carlo samples.</div></details>
   </div>
- </aside>
-</div><div style="height:50px"></div></div>
+ </aside></div></section>
+<section class="pg" id="p-check"><div class="card"><h2>Check two objects</h2><p class="sub">Pick any two tracked objects to see their risk over the next 72 hours. Nothing is added to the list unless you ask.</p>
+   <div class="ctl"><input type="text" id="c1" list="dl" placeholder="Object 1: name or NORAD id" style="flex:1"><input type="text" id="c2" list="dl" placeholder="Object 2: name or NORAD id" style="flex:1"><button class="go" id="cgo">Check</button></div><datalist id="dl"></datalist>
+   <div id="cout" hidden><div id="cres" style="font-size:15px"></div><div id="cplot" style="height:300px"></div>
+    <div class="ctl"><span class="dim">Less</span><input id="cscale" type="range" min="0.5" max="3" step="0.1" value="1" aria-label="Uncertainty scale"><span class="dim">More</span><button id="cver">Verify</button><button id="cadd">Add to triage list</button></div><div class="box" id="cvres"></div></div></div>
+
+  </section>
+</main></div>
 <div class="ov" id="ovAud"><div><button class="x">Close</button> <a class="btn" href="/audit.csv" download>Download CSV</a><h3 id="audH">Audit log</h3><div id="chain" class="dim" style="margin-bottom:8px"></div><div id="audit"></div></div></div>
 <div class="ov" id="ovAss"><div><button class="x">Close</button><div id="assump"></div></div></div>
 
@@ -161,11 +190,12 @@ function reason(e){if(e.sigma_miss_km==null)return '';const sg=e.sigma_miss_km.t
 const badges=e=>(e.demo?'<span class="badge demo">DEMO</span>':'')+(e.override?`<span class="badge ovr">${esc(e.override.status)}</span>`:'')+(e.rank_dist-e.rank_pc>=10&&e.rank_flag?'<span class="badge risky">Looks distant but risky</span>':'');
 const visible=()=>{const q=$('q').value.toLowerCase();return LIST.filter(e=>!tier||e.tier===tier).filter(e=>!q||(e.names.join(' ')+' '+e.norad.join(' ')).toLowerCase().includes(q)).sort(SORT[$('sort').value]);};
 const lay=x=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:cv('--fg'),size:12,family:'Manrope,system-ui,sans-serif'}},x);
-const GRID='#1a2540';
+let GRID=cv('--line');
 
 async function loadList(){
   LIST=await (await fetch('/events')).json();
   $('s1').textContent=LIST.length;$('s2').textContent=LIST.filter(needs).length;$('s3').textContent=LIST.length?short(Math.max(...LIST.map(e=>e.pc))):'–';
+  {const A=LIST.map(e=>e.max_age_days).filter(x=>x!=null).sort((p,q)=>p-q);$('s4').textContent=A.length?Math.round(A[Math.floor(A.length/2)])+' d':'–';}
   if(sel==null&&LIST.length){const top=LIST.slice().sort(SORT.risk)[0];sel=top.id;}
   render();if(sel!=null)await openSel();
 }
@@ -225,7 +255,7 @@ function drawRadar(){const L=LIST.filter(e=>e.pc>=1e-12),shapes=[],ann=[];
   Plotly.react('radar',tr,lay({margin:{l:56,r:10,t:6,b:34},xaxis:{type:'date',gridcolor:GRID},yaxis:{type:'log',title:'collision risk',gridcolor:GRID},showlegend:false,shapes,annotations:ann,hovermode:'closest'}),{displayModeBar:false,responsive:true});
   if(!bound){bound=true;$('radar').on('plotly_click',d=>{const p=d.points[0];if(p.customdata!=null)pick(p.customdata);});}}
 
-async function pick(id){sel=id;$('scale').value=1;$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';render();await openSel();}
+async function pick(id){if(!['#events','#objects'].includes(location.hash)){location.hash='#events';route();}sel=id;$('scale').value=1;$('vres').textContent='Re-checks the calculation with 2 million Monte Carlo samples.';render();await openSel();}
 async function openSel(){$('dempty').hidden=true;$('dbody').hidden=false;await show();}
 async function show(){const my=++tok,s=+$('scale').value;
   const d=await (await fetch(`/events/${sel}?sigma_scale=${s}`)).json();if(my!==tok)return;D=d;whatif();
@@ -307,5 +337,18 @@ async function whatif(){if(sel==null)return;const dv=+$('dv').value;
   Plotly.react('wcurve',[{x:w.curve.dv.map(x=>x*1000),y:w.curve.pc.map(p=>p>1e-12?p:null),mode:'lines',line:{color:cv('--accent')}},{x:[dv*1000],y:[w.pc_after>1e-12?w.pc_after:null],mode:'markers',marker:{color:cv('--amber'),size:11}}],
    lay({margin:{l:56,r:8,t:4,b:38},showlegend:false,xaxis:{title:'in-track burn (mm/s)',gridcolor:GRID},yaxis:{type:'log',title:'collision risk',gridcolor:GRID}}),CFG);}catch(e){}}
 $('dv').oninput=()=>{clearTimeout(wt);wt=setTimeout(whatif,120);};
+const TITLES={overview:'Overview',events:'Events',objects:'Objects',check:'Check a pair'};
+function route(){const h=(location.hash||'#overview').slice(1),k=TITLES[h]?h:'overview',pg=k==='objects'?'events':k;
+  document.querySelectorAll('.pg').forEach(x=>x.classList.toggle('on',x.id==='p-'+pg));
+  document.querySelectorAll('nav a[data-p]').forEach(a=>a.classList.toggle('on',a.dataset.p===k));
+  $('title').textContent=TITLES[k];
+  if(k==='objects'&&view!=='objects'){view='objects';$('vMode').textContent='By event';render();}
+  if(k==='events'&&view==='objects'){view='events';$('vMode').textContent='By object';render();}
+  setTimeout(()=>document.querySelectorAll('.pg.on .js-plotly-plot').forEach(el=>Plotly.Plots.resize(el)),60);}
+window.addEventListener('hashchange',route);
+const setTheme=t=>{document.documentElement.dataset.theme=t;try{localStorage.setItem('ct-theme',t)}catch(e){}GRID=cv('--line');
+  if(LIST.length){render();if(sel!=null&&!$('dbody').hidden)show();proof();if(AD)cshow(AD);}};
+$('theme').onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
+route();
 assump().then(loadList).then(proof);
 </script></body></html>
