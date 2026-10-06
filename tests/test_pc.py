@@ -21,3 +21,10 @@ def test_rtn_axes_are_unit_and_orthogonal():
     ev = demo_events(0)[0]
     Q = pc.rtn_matrix(ev["r"][0], ev["v"][0])
     assert np.allclose(Q.T @ Q, np.eye(3))
+
+
+def test_chan_series_matches_foster_for_circular_case():
+    C2 = np.diag([0.4**2, 0.4**2])
+    for miss in (0.0, 0.5, 1.2):
+        f, c = pc.foster_pc(miss, C2, 0.05), pc.chan_pc(miss, C2, 0.05)
+        assert abs(f - c) / f < 0.03

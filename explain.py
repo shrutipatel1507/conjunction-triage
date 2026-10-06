@@ -8,7 +8,7 @@ def why(ev, a, past_peak=False):
     k, ax, _ = max(a["parts"], key=lambda p: p[2])
     name, age = ev["names"][k], ev["age_days"][k]
     s = f"Miss {d:.2f} km; combined sigma along the miss direction {sm:.2f} km; Mahalanobis distance {m:.2f}. " \
-        f"TLE ages at TCA: {n1} {g1:.1f} d, {n2} {g2:.1f} d. "
+        + ("Covariance supplied by a CDM. " if ev.get("source") == "CDM" else f"TLE ages at TCA: {n1} {g1:.1f} d, {n2} {g2:.1f} d. ")
     if sm > d and d >= 2:
         s += f"Large {AXES[ax]} uncertainty from {age:.0f}-day-old TLE ({name}) inflates Pc despite {d:.1f} km miss."
     elif m >= 4:
@@ -23,6 +23,8 @@ def why(ev, a, past_peak=False):
 
 
 def tasking(ev, a, scale):
+    if ev.get("source") == "CDM":
+        return None
     """Advice only: effect of a TLE issued now on the object that drives the miss-direction uncertainty."""
     k = max(a["parts"], key=lambda p: p[2])[0]
     fresh = ev["t_s"] / 86400  # a TLE issued now would be this old at TCA

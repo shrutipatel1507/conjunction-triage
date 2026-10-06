@@ -49,13 +49,27 @@ def foster_pc(miss, C2, hbr=HBR_KM, n_r=32, n_t=48):
     return float(min(1.0, np.sum(pdf * r[:, None] * wr[:, None]) * 2 * np.pi / n_t))
 
 
+def chan_pc(miss, C2, hbr):
+    """Independent analytic Pc (Chan's series, equivalent-circle approximation for non-circular covariance)."""
+    from scipy.stats import poisson
+    w, V = np.linalg.eigh(C2)
+    m = V.T @ np.array([miss, 0.0])
+    u, v = hbr**2 / np.sqrt(w[0] * w[1]), float(m[0] ** 2 / w[0] + m[1] ** 2 / w[1])
+    if v / 2 > 700:
+        return 0.0
+    k = np.arange(int(v / 2 + 12 * np.sqrt(v / 2 + 1) + 30))
+    return float(min(1.0, np.sum(poisson.pmf(k, v / 2) * poisson.sf(k, u / 2))))
+
+
 def tier(pc):
     return "RED" if pc >= TIER_RED else "AMBER" if pc >= TIER_AMBER else "GREEN"
 
 
-def assess(ev, scale=1.0, hbr=HBR_KM):
+def assess(ev, scale=1.0, hbr=None):
     """Encounter-plane geometry, combined covariance and Pc for one raw event at a sigma scale."""
     (r1, r2), (v1, v2) = ev["r"], ev["v"]
+    if hbr is None:  # combined radius = sum of the two objects' assumed radii (demo events set their own)
+        hbr = ev.get("hbr_km") or sum(CLASSES[classify(n)]["hbr"] for n in ev["names"])
     rel, vrel = r2 - r1, v2 - v1
     vh = vrel / np.linalg.norm(vrel)
     m3 = rel - rel.dot(vh) * vh
@@ -106,22 +120,23 @@ def sweep(ev):
     return {"scales": SWEEP_SCALES.tolist(), "pcs": pcs, "pc_max": pcs[i], "pc_min": min(pcs), "peak_scale": float(SWEEP_SCALES[i])}
 
 
-def monte_carlo(a, n=2_000_000, seed=0):
+def monte_carlo(a, n=2_000_000, seed=0, chunk=2_000_000):
     """Sample the relative position in the encounter plane and count hits. Inflates the radius only if hits would be too few."""
     rng = np.random.default_rng(seed)
-    p = rng.multivariate_normal([a["miss_km"], 0.0], a["C2"], n)
-    d = np.hypot(p[:, 0], p[:, 1])
     hbr = a["hbr_km"]
     for k in range(3):
         r = hbr * 10**k
         f = foster_pc(a["miss_km"], a["C2"], r)
         if f * n >= 100 or k == 2:
             break
-    hits = int((d < r).sum())
-    out = {"foster_pc": f, "mc_pc": hits / n, "hits": hits, "samples": n, "radius_km": r, "inflated": k > 0}
+    hits = 0
+    for _ in range(n // chunk):
+        p = rng.multivariate_normal([a["miss_km"], 0.0], a["C2"], chunk)
+        hits += int((np.hypot(p[:, 0], p[:, 1]) < r).sum())
+    out = {"chan_pc": chan_pc(a["miss_km"], a["C2"], r), "foster_pc": f, "mc_pc": hits / n, "hits": hits, "samples": n, "radius_km": r, "inflated": k > 0}
     if hits < 20:
         out.update(mc_pc=None, rel_error=None, note=f"Pc too small for {n:,} samples (only {hits} hits); cannot verify by Monte Carlo.")
         return out
     out["rel_error"] = abs(f - hits / n) / f
-    out["note"] = (f"Radius inflated to {r * 1000:.0f} m so enough hits occur; both methods use that radius." if k else "Real hard-body radius used.")
+    out["note"] = (f"MC cannot resolve {hbr * 1000:.0f} m with this sample size; maths validated at {r * 1000:.0f} m." if k else "Real hard-body radius used.")
     return out
